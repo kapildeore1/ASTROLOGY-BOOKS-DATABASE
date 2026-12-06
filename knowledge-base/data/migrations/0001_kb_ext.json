@@ -1,11 +1,11 @@
 {
  "id": "0001_kb_ext",
- "applied": "2026-12-06T08:08:09Z",
+ "applied": "2026-12-06T09:38:39Z",
  "base_file": "MyFuture1.htm (user upload)",
  "base_sha1": "f3a9fd4c77c376c60ec7419a832cc203c76e8ff3",
- "result_sha1": "6ff9df0b7f30437dc3c320937bec9d8a089acd9d",
+ "result_sha1": "ceecc2fdc7acbaf6558bc55b901d7bb1949ec4ba",
  "base_bytes": 3810269,
- "result_bytes": 7092966,
+ "result_bytes": 11237955,
  "ext_payload_b64_bytes": 2456264,
  "ext_version": "kb-ext-1",
  "ext_rules": 6666,
@@ -16,7 +16,32 @@
   "yoga_timeline_module.js": "e7e7efeb837b",
   "yoga_encyclopedia_module.js": "d2a193a47604",
   "planet_delivery_module.js": "e1b83d5d8127",
-  "web_rules_module.js": "edb1bd50a510"
+  "web_rules_module.js": "edb1bd50a510",
+  "web_bulk_module.js": "6da29c71368b"
+ },
+ "web_bulk_payload_bytes": 4104169,
+ "web_bulk_payload_sha1": "1a7ee3d6863c",
+ "web_bulk": {
+  "rules_total": 4067,
+  "distinct_natal_conditions": 2714,
+  "by_source": {
+   "SV9": 1262,
+   "VA": 964,
+   "VJ": 1328,
+   "PJ": 376,
+   "NV": 92,
+   "AS": 36,
+   "ND": 9
+  },
+  "by_kind": {
+   "n": 3210,
+   "d": 566,
+   "t": 36,
+   "g": 192,
+   "b": 63
+  },
+  "merged_copies_total": 1303,
+  "not_encoded_total": 669
  },
  "planet_delivery_payload_bytes": 52239,
  "web_rules_payload_bytes": 99522,
@@ -41,7 +66,8 @@
   "0003 encyclopedia yoga engine (GDYE); Yoga Library page removed from navigation",
   "0004 encyclopedia yogas on the summary, dashboard, text report and predictions chip bar; panel moved to the top of Yogas",
   "0005 planet delivery (GDPD): Shayanadi + all BPHS ch. 45 avasthas, per-planet verse effects, protection / rescue / delay / denial rules, dasha timing",
-  "0006 web-sourced rules (GDWR): 22 cited practitioner rules from websites / social media / shared documents, applied to the chart with rule reference, strength, cancellations and delivery timeframes, in a separate Predictions section"
+  "0006 web-sourced rules (GDWR): 22 cited practitioner rules from websites / social media / shared documents, applied to the chart with rule reference, strength, cancellations and delivery timeframes, in a separate Predictions section",
+  "0007 web rule library (GDWB): 4,000+ rules from open-source Jyotish rule databases (saravali9, VedAstro, VedicJyotish, PyJHora, NakshatraVerse, astro-skill, ndastro) evaluated on the chart with reference, strength, cancellations and delivery timeframe; separate Predictions section after the web-sourced rules"
  ],
  "patches": [
   {
@@ -213,6 +239,36 @@
    "patch": "text report: web-sourced rules section",
    "anchor_sha1": "aa8a32850f93",
    "anchor_preview": "window.GDPD.reportLines(ch, typeof ref !== 'undefined' ? ref : Date.now()).forEach(x => L."
+  },
+  {
+   "patch": "web rule library section after the web-sourced rules",
+   "anchor_sha1": "cd0260edda75",
+   "anchor_preview": "<div id=\"gdWebRules\"></div></section>"
+  },
+  {
+   "patch": "render the web rule library together with the yogas",
+   "anchor_sha1": "6bdd6efc4c86",
+   "anchor_preview": "  if (window.GDWR) { try { window.GDWR.render(ch, Date.now()); } catch (e) { if (window.GD"
+  },
+  {
+   "patch": "page map / report builder: web rule library section",
+   "anchor_sha1": "0f353faab64f",
+   "anchor_preview": "        { id: 's-webrules', label: 'Web-sourced Rules (reference, strength, cancellations,"
+  },
+  {
+   "patch": "predictions chip bar: web rule library chip",
+   "anchor_sha1": "303f60cb4928",
+   "anchor_preview": "['s-webrules', 'Web-sourced rules', null], "
+  },
+  {
+   "patch": "summary page: web rule library after the web-sourced rules",
+   "anchor_sha1": "1a50ce1dff4a",
+   "anchor_preview": "    ${window.GDWR ? window.GDWR.summaryHTML(ch, typeof ref !== 'undefined' ? ref : Date.no"
+  },
+  {
+   "patch": "text report: web rule library section",
+   "anchor_sha1": "f9cf7a3ce7c5",
+   "anchor_preview": "window.GDWR.reportLines(ch, typeof ref !== 'undefined' ? ref : Date.now()).forEach(x => L."
   }
  ],
  "rollback": "python knowledge-base/pipeline/integrate_app.py --revert  (or use the untouched original upload)"

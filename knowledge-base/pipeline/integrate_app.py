@@ -39,6 +39,8 @@ MODULE_PD = KB / "app-integration" / "planet_delivery_module.js"
 PD_DATA = WORK / "build" / "planet_delivery.json"
 MODULE_WR = KB / "app-integration" / "web_rules_module.js"
 WR_DATA = DATA / "web_rules" / "web_rules.json"
+MODULE_WB = KB / "app-integration" / "web_bulk_module.js"
+WB_DATA = DATA / "web_rules_bulk" / "web_bulk_data.js"
 YOGA_RULES = WORK / "build" / "yoga_rules.json"
 ORIG_SHA1 = "f3a9fd4c77c376c60ec7419a832cc203c76e8ff3"
 MIG = DATA / "migrations"
@@ -79,7 +81,7 @@ def compact_ext(ext):
     return {k: v for k, v in ext.items() if k != "rules"} | {"rules": rules, "verificationNotes": notes}
 
 
-def patches(module_js, payload_b64, yt_js, ye_js="", ye_json="", pd_js="", pd_json="", wr_js="", wr_json=""):
+def patches(module_js, payload_b64, yt_js, ye_js="", ye_json="", pd_js="", pd_json="", wr_js="", wr_json="", wb_js="", wb_data_js=""):
     ins = ('\n<script id="gd-kb-ext-payload">window.GD_KB_EXT_GZ = "' + payload_b64 + '";</script>\n'
            '<script id="gd-kb-ext-module">\n' + module_js + '\n</script>\n'
            '<script id="gd-yoga-timeline-module">\n' + yt_js + '\n</script>')
@@ -93,6 +95,9 @@ def patches(module_js, payload_b64, yt_js, ye_js="", ye_json="", pd_js="", pd_js
     if wr_js:
         ins += ('\n<script type="application/json" id="gd-web-rules-data">' + wr_json + '</script>\n'
                 '<script id="gd-web-rules-module">\n' + wr_js + '\n</script>')
+    if wb_js:
+        ins += ('\n<script id="gd-web-bulk-data">\n' + wb_data_js + '\n</script>\n'
+                '<script id="gd-web-bulk-module">\n' + wb_js + '\n</script>')
     return [
         ("insert extension payload + module after the KB loader",
          "  window.__kbReady = window.GD_loadKB();\n})();\n</script>",
@@ -198,7 +203,38 @@ def patches(module_js, payload_b64, yt_js, ye_js="", ye_json="", pd_js="", pd_js
          "window.GDYE.reportLines(ch, typeof ref !== 'undefined' ? ref : Date.now()).forEach(x => L.push(x)); }",
          "window.GDYE.reportLines(ch, typeof ref !== 'undefined' ? ref : Date.now()).forEach(x => L.push(x)); }\n"
          "  if (window.GDPD) { hr('Planet delivery (BPHS ch. 45 avasthas)'); window.GDPD.reportLines(ch, typeof ref !== 'undefined' ? ref : Date.now()).forEach(x => L.push(x)); }"),
-    ] + (patches_0006() if wr_js else [])
+    ] + (patches_0006() if wr_js else []) + (patches_0007() if wb_js else [])
+
+
+def patches_0007():
+    """0007: web rule library (GDWB) - the bulk rules from open-source databases, a section right after the web-sourced rules."""
+    REF = "typeof ref !== 'undefined' ? ref : Date.now()"
+    return [
+        ("web rule library section after the web-sourced rules",
+         '<div id="gdWebRules"></div></section>',
+         '<div id="gdWebRules"></div></section>\n  <section data-tab="predictions" id="s-webbulk"><div class="head"><h2>Web rule library \u2014 open-source rule databases applied to this chart</h2>'
+         '<p>Thousands of classical rules published in machine-readable form by open-source Jyotish projects (saravali9, VedAstro, VedicJyotish, PyJHora, NakshatraVerse, '
+         'astro-skill, ndastro). Each rule that applies shows its reference (book, repository file and licence), strength, cancellations and delivery timeframe. Search and filter below.</p></div>'
+         '<div id="gdWebBulk"></div></section>'),
+        ("render the web rule library together with the yogas",
+         "  if (window.GDWR) { try { window.GDWR.render(ch, Date.now()); } catch (e) { if (window.GDDiag) window.GDDiag.note('GDWR', e); } }\n",
+         "  if (window.GDWR) { try { window.GDWR.render(ch, Date.now()); } catch (e) { if (window.GDDiag) window.GDDiag.note('GDWR', e); } }\n"
+         "  if (window.GDWB) { try { window.GDWB.render(ch, Date.now()); } catch (e) { if (window.GDDiag) window.GDDiag.note('GDWB', e); } }\n"),
+        ("page map / report builder: web rule library section",
+         "        { id: 's-webrules', label: 'Web-sourced Rules (reference, strength, cancellations, timing)', subs: [] },\n",
+         "        { id: 's-webrules', label: 'Web-sourced Rules (reference, strength, cancellations, timing)', subs: [] },\n"
+         "        { id: 's-webbulk', label: 'Web Rule Library (4,000+ open-source rules applied)', subs: [] },\n"),
+        ("predictions chip bar: web rule library chip",
+         "['s-webrules', 'Web-sourced rules', null], ",
+         "['s-webrules', 'Web-sourced rules', null], ['s-webbulk', 'Web rule library', null], "),
+        ("summary page: web rule library after the web-sourced rules",
+         "    ${window.GDWR ? window.GDWR.summaryHTML(ch, " + REF + ") : ''}",
+         "    ${window.GDWR ? window.GDWR.summaryHTML(ch, " + REF + ") : ''}\n    ${window.GDWB ? window.GDWB.summaryHTML(ch, " + REF + ") : ''}"),
+        ("text report: web rule library section",
+         "window.GDWR.reportLines(ch, " + REF + ").forEach(x => L.push(x)); }",
+         "window.GDWR.reportLines(ch, " + REF + ").forEach(x => L.push(x)); }\n"
+         "  if (window.GDWB) { hr('Web rule library (open-source rule databases)'); window.GDWB.reportLines(ch, " + REF + ").forEach(x => L.push(x)); }"),
+    ]
 
 
 def patches_0006():
@@ -254,8 +290,11 @@ def main():
     wr_js = MODULE_WR.read_text("utf-8")
     wr_data = json.load(open(WR_DATA, encoding="utf-8"))
     wr_json = json.dumps(wr_data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    wb_js = MODULE_WB.read_text("utf-8")
+    wb_data_js = WB_DATA.read_text("utf-8").replace("</", "<\\/")
+    wb_stats = json.load(open(DATA / "web_rules_bulk" / "web_bulk_stats.json", encoding="utf-8"))
     applied = []
-    for desc, old, new in patches(module_js, payload, yt_js, ye_js, ye_json, pd_js, pd_json, wr_js, wr_json):
+    for desc, old, new in patches(module_js, payload, yt_js, ye_js, ye_json, pd_js, pd_json, wr_js, wr_json, wb_js, wb_data_js):
         n = html.count(old)
         if n != 1:
             sys.exit(f"anchor for '{desc}' matched {n} times (expected 1) - nothing written")
@@ -275,7 +314,10 @@ def main():
            "modules": {"kb_ext_module.js": sha1(module_js.encode())[:12], "yoga_timeline_module.js": sha1(yt_js.encode())[:12],
                        "yoga_encyclopedia_module.js": sha1(ye_js.encode())[:12],
                        "planet_delivery_module.js": sha1(pd_js.encode())[:12],
-                       "web_rules_module.js": sha1(wr_js.encode())[:12]},
+                       "web_rules_module.js": sha1(wr_js.encode())[:12],
+                       "web_bulk_module.js": sha1(wb_js.encode())[:12]},
+           "web_bulk_payload_bytes": len(wb_data_js.encode()), "web_bulk_payload_sha1": sha1(WB_DATA.read_bytes())[:12],
+           "web_bulk": {k: wb_stats[k] for k in ("rules_total", "distinct_natal_conditions", "by_source", "by_kind", "merged_copies_total", "not_encoded_total")},
            "planet_delivery_payload_bytes": len(pd_json.encode()),
            "web_rules_payload_bytes": len(wr_json.encode()), "web_rules": wr_data["stats"],
            "yoga_encyclopedia_rules": len(yrules["rules"]), "yoga_encyclopedia_payload_bytes": len(ye_json.encode()),
@@ -283,7 +325,8 @@ def main():
                         "0003 encyclopedia yoga engine (GDYE); Yoga Library page removed from navigation",
                         "0004 encyclopedia yogas on the summary, dashboard, text report and predictions chip bar; panel moved to the top of Yogas",
                         "0005 planet delivery (GDPD): Shayanadi + all BPHS ch. 45 avasthas, per-planet verse effects, protection / rescue / delay / denial rules, dasha timing",
-                        "0006 web-sourced rules (GDWR): 22 cited practitioner rules from websites / social media / shared documents, applied to the chart with rule reference, strength, cancellations and delivery timeframes, in a separate Predictions section"],
+                        "0006 web-sourced rules (GDWR): 22 cited practitioner rules from websites / social media / shared documents, applied to the chart with rule reference, strength, cancellations and delivery timeframes, in a separate Predictions section",
+                        "0007 web rule library (GDWB): 4,000+ rules from open-source Jyotish rule databases (saravali9, VedAstro, VedicJyotish, PyJHora, NakshatraVerse, astro-skill, ndastro) evaluated on the chart with reference, strength, cancellations and delivery timeframe; separate Predictions section after the web-sourced rules"],
            "patches": applied,
            "rollback": "python knowledge-base/pipeline/integrate_app.py --revert  (or use the untouched original upload)"}
     dump_json(MIG / "0001_kb_ext.json", rec)

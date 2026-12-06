@@ -27,6 +27,7 @@ search to it.
 | Encyclopedia yogas, automatic detection (`GDYE`); Yoga Library removed | **Done and tested: 458 exact formations** (324 headed entries + 134 members of numbered ranges, generated only from patterns the range heading prints). Every number 1–3412 has a status in the app (formed / checked, not formed / formation not exact / no formation printed / not in the PDF). Nothing is guessed. See §5c. |
 | Planet delivery: what each graha gives, its avasthas, protection / delay / denial (`GDPD`) | **Done and tested.** New section in the Strength tab, plus a summary block and a text-report section. All five BPHS ch. 45 avastha schemes, including Shayanadi with its sub-state, which the app did not have before. The section quotes the verse for each planet's state, marks it applies / does not apply, shows result grades and cited protection, rescue, delay and denial rules, and gives dasha timing. See §5d. |
 | Web-sourced rules applied to the chart (`GDWR`) | **Done and tested.** 22 rules from 67 public sources (60 websites, 3 social-media posts, 4 shared documents, 1 wiki), 144 conditions, 315 quoted excerpts. A separate section in the Predictions tab shows, for every result: rule reference, strength, every cancellation and the delivery timeframe. Conflicting source views are kept side by side. See §5e and `docs/WEB_RULES_REPORT.md`. |
+| Web rule library: open-source rule databases applied to the chart (`GDWB`) | **Done and tested.** 4,067 rules from 7 open-source Jyotish projects (saravali9, VedAstro, VedicJyotish, PyJHora, NakshatraVerse, astro-skill, ndastro), plus 1,303 word-for-word copies merged as references; 667 entries not applied, each with its reason. 10,000+ distinct rules were not found and the count was not padded. A separate Predictions section shows reference, strength (D1/D9/vargas), cancellations and timing for each result, with search and filters. See §5f and `docs/WEB_RULES_BULK_REPORT.md`. |
 | Drive-only scans (3 × "लग्न फलभाग") | **Blocked.** See §8. |
 
 ## 2. Layout
@@ -432,6 +433,30 @@ Accuracy controls:
 * No astronomy was added. Ecliptic latitude is not exposed by the engine, so the Graha Yuddha winner
   by the "northern planet" rule is reported as undetermined; the Venus rule and the lower-degree rule are shown.
 
+## 5f. Web rule library (`GDWB`)
+
+The request: "Only 22 rules? At least 10000+ rules will be found on the internet - deep dive."
+
+* `pipeline/web_bulk.py` reads the rule tables of open-source Jyotish projects, pinned to exact commits, and
+  writes `data/web_rules_bulk/`.
+  * Conditions come from the sources' own rule languages (saravali9 YDL, NakshatraVerse rule JSON) or from table
+    keys that fully determine them. Vague or qualified conditions are not applied; they are listed in
+    `web_bulk_stats.json` → `not_encoded` with a reason.
+  * Word-for-word copies across projects are merged into one rule, and the copy is kept as an "also published by"
+    reference with its Hindi. Opposite results for the same condition are kept as separate rules and flagged as conflicts.
+  * `--fetch` downloads every input from its pinned commit. The payload `web_bulk_data.js` carries the texts and is
+    **git-ignored**; `web_bulk_index.json` (references, conditions, compiled tests, no texts) is committed. See the
+    report, §9.
+* `app-integration/web_bulk_module.js` (`window.GDWB`) evaluates every rule on the computed chart and renders
+  section `s-webbulk`.
+  * Strength: Ordinary / Strong / Maha, by re-running the condition on D9 and the other vargas.
+  * Cancellations: the encyclopedia's general weakening rule, conflicting sources, and the GDWR verdict where one exists.
+  * Timing: MD/AD of the forming planets; exact dasha windows; transit windows from `Jy.signSegments`;
+    ashtakavarga-bindu transits; tarabala over 30 days.
+* Migration 0007 (6 anchored patches) adds the section after "Web-sourced rules", the render hook, the page-map entry,
+  the Predictions chip, the summary block and the text-report section.
+* `pipeline/web_bulk_report.py` regenerates `docs/WEB_RULES_BULK_REPORT.md`.
+
 ## 6. Running the pipeline
 
 ```
@@ -443,6 +468,7 @@ TESSDATA_PREFIX=/tmp/tessdata $PY knowledge-base/pipeline/ocr.py   # resumable; 
 $PY knowledge-base/pipeline/segment.py         # passages (all docs, or pass a path substring)
 $PY knowledge-base/pipeline/build_kb.py        # rules + library + manifest + reports + import log
 python3 knowledge-base/pipeline/web_rules.py  # web-sourced rules -> data/web_rules/web_rules.json
+python3 knowledge-base/pipeline/web_bulk.py --fetch   # web rule library -> data/web_rules_bulk/ (inputs from pinned commits)
 $PY knowledge-base/pipeline/integrate_app.py   # patched app in kb_work/app/
 NODE_PATH=<jsdom> node knowledge-base/tests/app_regression.mjs kb_work/app/MyFuture1.orig.htm kb_work/app/MyFuture1.htm kb_work/app/MyFuture.library.js
 ```
@@ -470,7 +496,7 @@ Last run: all checks true. Rules went from 2,419 to 9,085 (cited 1,424 → ~8,08
 `tests/selftest_compare.mjs` runs the app's own `GDSelfTest` suite (50
 tests in this build; it takes ~26 min in jsdom) on a file.
 * Original: 47/50. Knowledge-base build, the GDYT build, the GDYE build
-  (Yoga Library removed), the GDPD build and the GDWR build: 47/50 each, with identical per-test outcomes.
+  (Yoga Library removed), the GDPD build, the GDWR build and the GDWB build: 47/50 each, with identical per-test outcomes.
 * The 3 failures are the same in both. They need what jsdom lacks: computed
   CSS colours, `fetch`, and page layout.
 
@@ -512,7 +538,15 @@ On the sample chart it found 17 yogas, one of them (Sun in 11th, range 2611–26
 * the existing Ask answers still work, and the evidence follows the
   question's area.
 
+`tests/gdwb_test.mjs` checks the web rule library. It re-computes formation on 60 charts with an evaluator written
+from the source conditions (its own YDL parser and NakshatraVerse interpreter), checks Strong/Maha on the Navamsa, and
+re-derives dasha, transit and tarabala windows. Last run: all checks pass, 0 mismatches (numbers in the report, §8).
+
 ## 8. Known limitations (exact)
+
+* **Web rule library.** The texts are the sources' translations and summaries, not verses. 10,000+ distinct rules
+  with checkable conditions do not exist in the usable open databases. The 4,067 applied rules are the full set
+  that could be encoded exactly. PyJHora's 284 yogas (Python-only conditions) are not yet translated.
 
 * **Web-sourced rules.** They are practitioner material from public pages, not verses. Each one is labelled
   with its sources, and none is merged into the book-based KB.
