@@ -1,11 +1,11 @@
 {
  "id": "0001_kb_ext",
- "applied": "2026-12-06T07:11:46Z",
+ "applied": "2026-12-06T08:08:09Z",
  "base_file": "MyFuture1.htm (user upload)",
  "base_sha1": "f3a9fd4c77c376c60ec7419a832cc203c76e8ff3",
- "result_sha1": "7645c7438e3d242cffef44e912c39fd55363d22c",
+ "result_sha1": "6ff9df0b7f30437dc3c320937bec9d8a089acd9d",
  "base_bytes": 3810269,
- "result_bytes": 6941874,
+ "result_bytes": 7092966,
  "ext_payload_b64_bytes": 2456264,
  "ext_version": "kb-ext-1",
  "ext_rules": 6666,
@@ -15,9 +15,24 @@
   "kb_ext_module.js": "bb2e1e03405d",
   "yoga_timeline_module.js": "e7e7efeb837b",
   "yoga_encyclopedia_module.js": "d2a193a47604",
-  "planet_delivery_module.js": "e1b83d5d8127"
+  "planet_delivery_module.js": "e1b83d5d8127",
+  "web_rules_module.js": "edb1bd50a510"
  },
  "planet_delivery_payload_bytes": 52239,
+ "web_rules_payload_bytes": 99522,
+ "web_rules": {
+  "rules": 22,
+  "items": 144,
+  "views": 315,
+  "sources": 68,
+  "sources_cited": 67,
+  "source_kinds": {
+   "web": 60,
+   "document": 4,
+   "social": 3,
+   "wiki": 1
+  }
+ },
  "yoga_encyclopedia_rules": 458,
  "yoga_encyclopedia_payload_bytes": 476875,
  "includes": [
@@ -25,7 +40,8 @@
   "0002 yoga timeline, chart evidence, prediction journal (GDYT)",
   "0003 encyclopedia yoga engine (GDYE); Yoga Library page removed from navigation",
   "0004 encyclopedia yogas on the summary, dashboard, text report and predictions chip bar; panel moved to the top of Yogas",
-  "0005 planet delivery (GDPD): Shayanadi + all BPHS ch. 45 avasthas, per-planet verse effects, protection / rescue / delay / denial rules, dasha timing"
+  "0005 planet delivery (GDPD): Shayanadi + all BPHS ch. 45 avasthas, per-planet verse effects, protection / rescue / delay / denial rules, dasha timing",
+  "0006 web-sourced rules (GDWR): 22 cited practitioner rules from websites / social media / shared documents, applied to the chart with rule reference, strength, cancellations and delivery timeframes, in a separate Predictions section"
  ],
  "patches": [
   {
@@ -167,6 +183,36 @@
    "patch": "text report: planet delivery section",
    "anchor_sha1": "38e1bc934d9d",
    "anchor_preview": "window.GDYE.reportLines(ch, typeof ref !== 'undefined' ? ref : Date.now()).forEach(x => L."
+  },
+  {
+   "patch": "web-sourced rules section in the Predictions tab, after Yogas and doshas",
+   "anchor_sha1": "d47e99e581cb",
+   "anchor_preview": "<div id=\"yogas\"></div></section>"
+  },
+  {
+   "patch": "render web-sourced rules together with the yogas",
+   "anchor_sha1": "66e1a2e788a3",
+   "anchor_preview": "function renderYogas() {\n  const cats = {};"
+  },
+  {
+   "patch": "page map / report builder: web-sourced rules section",
+   "anchor_sha1": "2759142d5638",
+   "anchor_preview": "        { id: 's-yogas', label: 'Detected Yogas & Doshas', subs: [] },\n"
+  },
+  {
+   "patch": "predictions chip bar: web-sourced rules chip",
+   "anchor_sha1": "64c59e6d7e4c",
+   "anchor_preview": "['s-yogas', 'Encyclopedia yogas', null], "
+  },
+  {
+   "patch": "summary page: web-sourced rules after planet delivery",
+   "anchor_sha1": "40f19a6fa1ab",
+   "anchor_preview": "    ${window.GDPD ? window.GDPD.summaryHTML(ch, typeof ref !== 'undefined' ? ref : Date.no"
+  },
+  {
+   "patch": "text report: web-sourced rules section",
+   "anchor_sha1": "aa8a32850f93",
+   "anchor_preview": "window.GDPD.reportLines(ch, typeof ref !== 'undefined' ? ref : Date.now()).forEach(x => L."
   }
  ],
  "rollback": "python knowledge-base/pipeline/integrate_app.py --revert  (or use the untouched original upload)"

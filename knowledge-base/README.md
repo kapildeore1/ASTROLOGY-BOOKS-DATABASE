@@ -26,6 +26,7 @@ search to it.
 | Yoga timeline, chart evidence, prediction journal (`GDYT`) | **Done and tested.** See §5b. |
 | Encyclopedia yogas, automatic detection (`GDYE`); Yoga Library removed | **Done and tested: 458 exact formations** (324 headed entries + 134 members of numbered ranges, generated only from patterns the range heading prints). Every number 1–3412 has a status in the app (formed / checked, not formed / formation not exact / no formation printed / not in the PDF). Nothing is guessed. See §5c. |
 | Planet delivery: what each graha gives, its avasthas, protection / delay / denial (`GDPD`) | **Done and tested.** New section in the Strength tab, plus a summary block and a text-report section. All five BPHS ch. 45 avastha schemes, including Shayanadi with its sub-state, which the app did not have before. The section quotes the verse for each planet's state, marks it applies / does not apply, shows result grades and cited protection, rescue, delay and denial rules, and gives dasha timing. See §5d. |
+| Web-sourced rules applied to the chart (`GDWR`) | **Done and tested.** 22 rules from 67 public sources (60 websites, 3 social-media posts, 4 shared documents, 1 wiki), 144 conditions, 315 quoted excerpts. A separate section in the Predictions tab shows, for every result: rule reference, strength, every cancellation and the delivery timeframe. Conflicting source views are kept side by side. See §5e and `docs/WEB_RULES_REPORT.md`. |
 | Drive-only scans (3 × "लग्न फलभाग") | **Blocked.** See §8. |
 
 ## 2. Layout
@@ -380,6 +381,57 @@ What each planet card shows, all of it read from the chart the app has already c
 No four-state avastha scheme for Ketu was found in the indexed books. BPHS gives
 Ketu the 12 Shayanadi states with 3 sub-states, which is what the section shows.
 
+## 5e. Web-sourced rules (`GDWR`)
+
+The request: search the web, social media and astrology sites for rules, apply them to the chart,
+and give the rule reference, strength, cancellations and delivery timeframe for each result, in a
+separate section.
+
+Files:
+* `pipeline/web_rules.py` holds the rules and their sources. It validates them and writes
+  `data/web_rules/web_rules.json`.
+  * Every formation, variant, strength and cancellation item carries one or more **views**: source id,
+    the excerpt quoted from that page, and the effect that source gives it
+    (`cancel` / `reduce` / `intensify` / `support` / `note`).
+  * Validation fails on an unknown source, an empty excerpt, an unknown condition type, or a
+    registered source that is never cited.
+  * Folk rules that the sources themselves call uncited (age 28, born on Tuesday) are stored with
+    `apply: false`. They are shown, never applied.
+  * `not_encoded` lists conditions that could not be read exactly, each with its reason.
+* `app-integration/web_rules_module.js` (`window.GDWR`) evaluates the rules on the computed chart and
+  renders section `s-webrules`.
+* Migration 0006 (in `integrate_app.py`, 6 anchored patches) adds:
+  * the section, right after "Yogas and doshas" in the Predictions tab;
+  * the render hook in `renderYogas`;
+  * the page-map entry and the Predictions chip;
+  * the summary block;
+  * the text-report section.
+
+Rules (22): Mangal dosha, Kemadruma, Gaja Kesari, Neecha Bhanga (Phaladeepika 7.26-30 as five
+formulations + later practice), Viparita Raja (Harsha/Sarala/Vimala), Parivartana (Maha/Khala/Dainya),
+Kala Sarpa, Guru Chandal, Grahan, Vish, Angarak, Shrapit, Pitra, Shakata, Budha-Aditya, Gandanta,
+Combustion (Surya Siddhanta distances), Graha Yuddha, Sade Sati / Dhaiya, double transit for marriage,
+the antardasha lord counted from the mahadasha lord, and the mahadasha of 6/8/12 lords.
+
+What each result card shows:
+
+| Part | How |
+|---|---|
+| Rule reference | Formation text plus every source's excerpt, site, title, date and link. Other sources' variant definitions are each marked ✓/✗ for the chart. |
+| Strength | Only the scales the sources give: Mangal reference count (Mild/Moderate/High, S5) and house percentages (S2); orb bands for Guru Chandal, Grahan, Vish and Budha-Aditya; combustion distance bands (S45); distance from the gandanta junction (S41); Kala Sarpa perfect/partial (S14). Otherwise a plain count of the strengthening and weakening conditions the sources list. No summed score. |
+| Cancellations | Every listed condition is tested. **Cancels** only when every source quoted for the item says "cancels". When one source cancels and another only weakens, the item is **disputed**, and the result is not declared cancelled on that item alone. |
+| Delivery timeframe | Mahadashas of the planets involved and their next antardashas (`ch.vim`, `Jy.subPeriods`); the period pairs a source names (e.g. Jupiter–Rahu for Guru Chandal); Sade Sati / Dhaiya windows from `Jy.signSegments`, with SAV < 28 and Saturn BAV ≥ 4 (S35) and the dasha at the start (S37); double-transit windows for the 7th from the Lagna and from the Moon, marked when the dasha is also open (S61); nodal returns (S15); and an antardasha table rated 6/8/12, 2/7 and 4/10 (S53–S56). |
+
+Accuracy controls:
+* 8 sources were re-fetched before integration, and every excerpt used from them was compared word for word
+  with the live page (`verified` in the JSON; ✔ in the app).
+  * Two S35 excerpts had been applied too widely. "Fiery signs" refers to the Ascendant, not the Moon,
+    and "born in the stars of Venus or Saturn" applies only to Leo, Cancer, Scorpio and Aries Moons.
+    Both were corrected and the corrections are listed in the app.
+* One source (S40) was rejected because it is internally inconsistent about the gandanta zone. The reason is stored.
+* No astronomy was added. Ecliptic latitude is not exposed by the engine, so the Graha Yuddha winner
+  by the "northern planet" rule is reported as undetermined; the Venus rule and the lower-degree rule are shown.
+
 ## 6. Running the pipeline
 
 ```
@@ -390,6 +442,7 @@ $PY knowledge-base/pipeline/scan.py            # inventory + text layers (idempo
 TESSDATA_PREFIX=/tmp/tessdata $PY knowledge-base/pipeline/ocr.py   # resumable; --only, --max-pages, --time-budget
 $PY knowledge-base/pipeline/segment.py         # passages (all docs, or pass a path substring)
 $PY knowledge-base/pipeline/build_kb.py        # rules + library + manifest + reports + import log
+python3 knowledge-base/pipeline/web_rules.py  # web-sourced rules -> data/web_rules/web_rules.json
 $PY knowledge-base/pipeline/integrate_app.py   # patched app in kb_work/app/
 NODE_PATH=<jsdom> node knowledge-base/tests/app_regression.mjs kb_work/app/MyFuture1.orig.htm kb_work/app/MyFuture1.htm kb_work/app/MyFuture.library.js
 ```
@@ -417,7 +470,7 @@ Last run: all checks true. Rules went from 2,419 to 9,085 (cited 1,424 → ~8,08
 `tests/selftest_compare.mjs` runs the app's own `GDSelfTest` suite (50
 tests in this build; it takes ~26 min in jsdom) on a file.
 * Original: 47/50. Knowledge-base build, the GDYT build, the GDYE build
-  (Yoga Library removed) and the GDPD build: 47/50 each, with identical per-test outcomes.
+  (Yoga Library removed), the GDPD build and the GDWR build: 47/50 each, with identical per-test outcomes.
 * The 3 failures are the same in both. They need what jsdom lacks: computed
   CSS colours, `fetch`, and page layout.
 
@@ -443,6 +496,14 @@ On the sample chart it found 17 yogas, one of them (Sun in 11th, range 2611–26
 * house and sign applicability being consistent on all 40 charts;
 * the anka table.
 
+`tests/gdwr_test.mjs` (25 checks, all true in the last run) covers:
+* the section after Yogas in the Predictions tab, the rail entry, the chip, the four card parts, the summary and the text report;
+* payload integrity: 315 views, each citing a registered source with a non-empty excerpt;
+* an independent re-implementation of 15 formations on 60 generated charts: 900 comparisons, 0 differences;
+* verdict logic on 450 formed results; all four verdicts (active, mitigated, disputed, cancelled) occur;
+* Sade Sati / Dhaiya and double-transit windows re-checked against `Jy.sidLon` at their midpoints;
+* the antardasha relationship, re-computed independently.
+
 `tests/gdyt_test.mjs` checks the GDYT module on the app's sample chart:
 * the timeline renders, and its windows equal the app's `y.timing.best`;
 * every condition behind every verse shown, in all 14 life areas, holds when
@@ -452,6 +513,14 @@ On the sample chart it found 17 yogas, one of them (Sun in 11th, range 2611–26
   question's area.
 
 ## 8. Known limitations (exact)
+
+* **Web-sourced rules.** They are practitioner material from public pages, not verses. Each one is labelled
+  with its sources, and none is merged into the book-based KB.
+  * Excerpts from 8 of the 67 sources were re-checked word for word before integration. The others were
+    captured while reading the pages during research and were not re-fetched.
+  * Graha Yuddha uses zodiacal longitude; its source asks for apparent longitude, so the result is approximate.
+  * Social-media rules are restricted to posts that name their source (an X post crediting
+    N. S. Radhakrishnan, 1973; an X thread by V. Subhash; one Reddit thread).
 
 * **Drive-only scans.** `कुंभ लग्न फलभाग -१`, `धन लग्न फलभाग -१` and
   `मीन लग्न फलभाग -२` are image-only (Drive `read_file_text` returns empty).

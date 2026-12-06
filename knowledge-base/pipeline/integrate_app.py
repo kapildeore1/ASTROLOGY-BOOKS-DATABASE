@@ -37,6 +37,8 @@ MODULE_YT = KB / "app-integration" / "yoga_timeline_module.js"
 MODULE_YE = KB / "app-integration" / "yoga_encyclopedia_module.js"
 MODULE_PD = KB / "app-integration" / "planet_delivery_module.js"
 PD_DATA = WORK / "build" / "planet_delivery.json"
+MODULE_WR = KB / "app-integration" / "web_rules_module.js"
+WR_DATA = DATA / "web_rules" / "web_rules.json"
 YOGA_RULES = WORK / "build" / "yoga_rules.json"
 ORIG_SHA1 = "f3a9fd4c77c376c60ec7419a832cc203c76e8ff3"
 MIG = DATA / "migrations"
@@ -77,7 +79,7 @@ def compact_ext(ext):
     return {k: v for k, v in ext.items() if k != "rules"} | {"rules": rules, "verificationNotes": notes}
 
 
-def patches(module_js, payload_b64, yt_js, ye_js="", ye_json="", pd_js="", pd_json=""):
+def patches(module_js, payload_b64, yt_js, ye_js="", ye_json="", pd_js="", pd_json="", wr_js="", wr_json=""):
     ins = ('\n<script id="gd-kb-ext-payload">window.GD_KB_EXT_GZ = "' + payload_b64 + '";</script>\n'
            '<script id="gd-kb-ext-module">\n' + module_js + '\n</script>\n'
            '<script id="gd-yoga-timeline-module">\n' + yt_js + '\n</script>')
@@ -88,6 +90,9 @@ def patches(module_js, payload_b64, yt_js, ye_js="", ye_json="", pd_js="", pd_js
     if pd_js:
         ins += ('\n<script type="application/json" id="gd-planet-delivery-data">' + pd_json + '</script>\n'
                 '<script id="gd-planet-delivery-module">\n' + pd_js + '\n</script>')
+    if wr_js:
+        ins += ('\n<script type="application/json" id="gd-web-rules-data">' + wr_json + '</script>\n'
+                '<script id="gd-web-rules-module">\n' + wr_js + '\n</script>')
     return [
         ("insert extension payload + module after the KB loader",
          "  window.__kbReady = window.GD_loadKB();\n})();\n</script>",
@@ -193,6 +198,38 @@ def patches(module_js, payload_b64, yt_js, ye_js="", ye_json="", pd_js="", pd_js
          "window.GDYE.reportLines(ch, typeof ref !== 'undefined' ? ref : Date.now()).forEach(x => L.push(x)); }",
          "window.GDYE.reportLines(ch, typeof ref !== 'undefined' ? ref : Date.now()).forEach(x => L.push(x)); }\n"
          "  if (window.GDPD) { hr('Planet delivery (BPHS ch. 45 avasthas)'); window.GDPD.reportLines(ch, typeof ref !== 'undefined' ? ref : Date.now()).forEach(x => L.push(x)); }"),
+    ] + (patches_0006() if wr_js else [])
+
+
+def patches_0006():
+    """0006: web-sourced rules (GDWR) - a separate section in the Predictions tab, right after the yogas."""
+    REF = "typeof ref !== 'undefined' ? ref : Date.now()"
+    return [
+        ("web-sourced rules section in the Predictions tab, after Yogas and doshas",
+         '<div id="yogas"></div></section>',
+         '<div id="yogas"></div></section>\n  <section data-tab="predictions" id="s-webrules"><div class="head"><h2>Web-sourced rules \u2014 applied to this chart</h2>'
+         '<p>Rules collected from astrology websites, social-media posts and shared documents. Each result shows the rule reference (source and quoted excerpt), '
+         'strength, every cancellation condition and the delivery timeframe. Kept separate from the book-based yogas; conflicting views are shown side by side.</p></div>'
+         '<div id="gdWebRules"></div></section>'),
+        ("render web-sourced rules together with the yogas",
+         "function renderYogas() {\n  const cats = {};",
+         "function renderYogas() {\n"
+         "  if (window.GDWR) { try { window.GDWR.render(ch, Date.now()); } catch (e) { if (window.GDDiag) window.GDDiag.note('GDWR', e); } }\n"
+         "  const cats = {};"),
+        ("page map / report builder: web-sourced rules section",
+         "        { id: 's-yogas', label: 'Detected Yogas & Doshas', subs: [] },\n",
+         "        { id: 's-yogas', label: 'Detected Yogas & Doshas', subs: [] },\n"
+         "        { id: 's-webrules', label: 'Web-sourced Rules (reference, strength, cancellations, timing)', subs: [] },\n"),
+        ("predictions chip bar: web-sourced rules chip",
+         "['s-yogas', 'Encyclopedia yogas', null], ",
+         "['s-yogas', 'Encyclopedia yogas', null], ['s-webrules', 'Web-sourced rules', null], "),
+        ("summary page: web-sourced rules after planet delivery",
+         "    ${window.GDPD ? window.GDPD.summaryHTML(ch, " + REF + ") : ''}",
+         "    ${window.GDPD ? window.GDPD.summaryHTML(ch, " + REF + ") : ''}\n    ${window.GDWR ? window.GDWR.summaryHTML(ch, " + REF + ") : ''}"),
+        ("text report: web-sourced rules section",
+         "window.GDPD.reportLines(ch, " + REF + ").forEach(x => L.push(x)); }",
+         "window.GDPD.reportLines(ch, " + REF + ").forEach(x => L.push(x)); }\n"
+         "  if (window.GDWR) { hr('Web-sourced rules (cited, applied to this chart)'); window.GDWR.reportLines(ch, " + REF + ").forEach(x => L.push(x)); }"),
     ]
 
 
@@ -214,8 +251,11 @@ def main():
     ye_json = json.dumps(yrules, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     pd_js = MODULE_PD.read_text("utf-8")
     pd_json = json.dumps(json.load(open(PD_DATA, encoding="utf-8")), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    wr_js = MODULE_WR.read_text("utf-8")
+    wr_data = json.load(open(WR_DATA, encoding="utf-8"))
+    wr_json = json.dumps(wr_data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     applied = []
-    for desc, old, new in patches(module_js, payload, yt_js, ye_js, ye_json, pd_js, pd_json):
+    for desc, old, new in patches(module_js, payload, yt_js, ye_js, ye_json, pd_js, pd_json, wr_js, wr_json):
         n = html.count(old)
         if n != 1:
             sys.exit(f"anchor for '{desc}' matched {n} times (expected 1) - nothing written")
@@ -234,13 +274,16 @@ def main():
            "library_file_bytes": LIB_OUT.stat().st_size,
            "modules": {"kb_ext_module.js": sha1(module_js.encode())[:12], "yoga_timeline_module.js": sha1(yt_js.encode())[:12],
                        "yoga_encyclopedia_module.js": sha1(ye_js.encode())[:12],
-                       "planet_delivery_module.js": sha1(pd_js.encode())[:12]},
+                       "planet_delivery_module.js": sha1(pd_js.encode())[:12],
+                       "web_rules_module.js": sha1(wr_js.encode())[:12]},
            "planet_delivery_payload_bytes": len(pd_json.encode()),
+           "web_rules_payload_bytes": len(wr_json.encode()), "web_rules": wr_data["stats"],
            "yoga_encyclopedia_rules": len(yrules["rules"]), "yoga_encyclopedia_payload_bytes": len(ye_json.encode()),
            "includes": ["0001 knowledge-base extension (GDKBX)", "0002 yoga timeline, chart evidence, prediction journal (GDYT)",
                         "0003 encyclopedia yoga engine (GDYE); Yoga Library page removed from navigation",
                         "0004 encyclopedia yogas on the summary, dashboard, text report and predictions chip bar; panel moved to the top of Yogas",
-                        "0005 planet delivery (GDPD): Shayanadi + all BPHS ch. 45 avasthas, per-planet verse effects, protection / rescue / delay / denial rules, dasha timing"],
+                        "0005 planet delivery (GDPD): Shayanadi + all BPHS ch. 45 avasthas, per-planet verse effects, protection / rescue / delay / denial rules, dasha timing",
+                        "0006 web-sourced rules (GDWR): 22 cited practitioner rules from websites / social media / shared documents, applied to the chart with rule reference, strength, cancellations and delivery timeframes, in a separate Predictions section"],
            "patches": applied,
            "rollback": "python knowledge-base/pipeline/integrate_app.py --revert  (or use the untouched original upload)"}
     dump_json(MIG / "0001_kb_ext.json", rec)
