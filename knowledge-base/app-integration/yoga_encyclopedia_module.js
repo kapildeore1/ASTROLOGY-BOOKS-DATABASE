@@ -425,7 +425,7 @@ function card(d, ref) {
     <h3>${esc(r.name)} ${pill(d.tone === 'bad' ? 'difficult' : 'yoga', d.tone === 'bad' ? 'bad' : 'good')} ${pill(L[0], L[1], L[2])} ${status} ${active}</h3>
     <div class="hint">Entry ${esc(id)} · ${esc(PARTS[r.part] || r.partTitle || '')}${r.group ? ' · in “' + esc(r.group) + '”' : ''} · PDF page ${esc(r.page)}</div>
     ${fam}${d.forming.length ? `<div>${d.forming.map(p => `<span class="pill neu">${esc(PL(p))}</span>`).join(' ')}</div>` : ''}
-    ${results}${variant}
+    ${results}${variant}${root.GDRK ? root.GDRK.encLine(d) : ''}
     <details><summary><b>Formation (as printed) and chart evidence</b></summary><div class="in" style="padding:10px;display:grid;gap:4px"><ul style="margin:0 0 0 18px;display:grid;gap:3px">${lines}</ul>${notes}<div class="hint">Source: ${esc(BOOK)}, entry ${esc(id)}, PDF p.${esc(r.page)}${esc(basis)}. Houses are whole-sign from the Lagna unless the line says “from Moon”.</div></div></details>
     ${strength}${cancel}${timing}${more}</div>`;
 }

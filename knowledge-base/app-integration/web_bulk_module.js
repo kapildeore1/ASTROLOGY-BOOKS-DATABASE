@@ -326,6 +326,22 @@ G.analyse = function (ch, ref) {
   return A;
 };
 
+/* Birth-chart rules only, formation + strength level, no timing: used by the
+   100,000-chart reference sample (pipeline/reference_sample.mjs) to count how
+   often each rule forms. Same evaluator and strength rule as analyse(). */
+G.natalScan = function (ch) {
+  const D = G.data(); if (!D || !ch || !ch.planets) return [];
+  const c1 = mkCtx(ch, 1), val = new Array(D.fx.length), memoV = {}, out = [];
+  D.rules.forEach(r => {
+    if (r.kind !== 'n' || r.f == null) return;
+    if (val[r.f] === undefined) val[r.f] = !!safe(() => D.fx[r.f](c1, null, null, null));
+    if (!val[r.f]) return;
+    const st = strengthOf(ch, r, c1, memoV);
+    out.push([r.id, st.level === 'maha' ? 2 : st.level === 'strong' ? 1 : 0]);
+  });
+  return out;
+};
+
 /* ------------------------------------------------------------ UI --------- */
 const LEVEL = { ordinary: ['Ordinary', 'neu', 'Rasi only — encyclopedia scale: “40% results”'], strong: ['Strong', 'accent', 'Rasi + Navamsa — encyclopedia scale: “70% results”'], maha: ['Maha', 'good', 'several vargas + vargottama — encyclopedia scale: “100% results”'] };
 function srcLink(D, src, ref) {
@@ -393,7 +409,7 @@ function cardHTML(A, it) {
   return `<div class="card" data-gdwb-rule="${esc(r.id)}" data-gdwb-kind="${r.kind}" style="padding:12px">
     <h3 style="margin:0 0 4px;font-size:15px">${esc(r.name || r.cond)}</h3>
     <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px">${pill(KIND[r.kind], 'neu')} ${pill(T[0], T[1], r.tsrc === 'source' ? 'nature stated by the source' : 'estimated from the wording of the text')} ${lv ? pill(lv[0], lv[1]) : ''} ${status} ${(r.ar || []).map(a => pill(AREA[a] || a, 'neu')).join(' ')}</div>
-    ${effect}${refBox}${strength}${cancel}${time}${peers}</div>`;
+    ${effect}${r.kind === 'n' && root.GDRK ? root.GDRK.webLine(it) : ''}${refBox}${strength}${cancel}${time}${peers}</div>`;
 }
 const PAGE = 30;
 function filtered(A, F) {

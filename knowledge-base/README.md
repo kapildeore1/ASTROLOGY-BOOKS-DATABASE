@@ -28,6 +28,7 @@ search to it.
 | Planet delivery: what each graha gives, its avasthas, protection / delay / denial (`GDPD`) | **Done and tested.** New section in the Strength tab, plus a summary block and a text-report section. All five BPHS ch. 45 avastha schemes, including Shayanadi with its sub-state, which the app did not have before. The section quotes the verse for each planet's state, marks it applies / does not apply, shows result grades and cited protection, rescue, delay and denial rules, and gives dasha timing. See §5d. |
 | Web-sourced rules applied to the chart (`GDWR`) | **Done and tested.** 22 rules from 67 public sources (60 websites, 3 social-media posts, 4 shared documents, 1 wiki), 144 conditions, 315 quoted excerpts. A separate section in the Predictions tab shows, for every result: rule reference, strength, every cancellation and the delivery timeframe. Conflicting source views are kept side by side. See §5e and `docs/WEB_RULES_REPORT.md`. |
 | Web rule library: open-source rule databases applied to the chart (`GDWB`) | **Done and tested.** 4,067 rules from 7 open-source Jyotish projects (saravali9, VedAstro, VedicJyotish, PyJHora, NakshatraVerse, astro-skill, ndastro), plus 1,303 word-for-word copies merged as references; 667 entries not applied, each with its reason. 10,000+ distinct rules were not found and the count was not padded. A separate Predictions section shows reference, strength (D1/D9/vargas), cancellations and timing for each result, with search and filters. See §5f and `docs/WEB_RULES_BULK_REPORT.md`. |
+| Chart rankings against 100,000 charts (`GDRK`) | **Done and tested.** The vitality percentile now uses 100,000 charts instead of 3,000. They are built and scored by the app's own code, with the same generator and seed as `GD_buildReference()`. New: a purushartha ranking (Dharma / Artha / Kama / Moksha: percentile, rank 1-4, winning or weakened, house by house), all 12 houses ranked, and a 📊 Ranking line under every yoga card (core, Yoga Phala, Encyclopedia, web library). See §5g and `docs/RANKING_REPORT.md`. |
 | Drive-only scans (3 × "लग्न फलभाग") | **Blocked.** See §8. |
 
 ## 2. Layout
@@ -457,6 +458,32 @@ The request: "Only 22 rules? At least 10000+ rules will be found on the internet
   the Predictions chip, the summary block and the text-report section.
 * `pipeline/web_bulk_report.py` regenerates `docs/WEB_RULES_BULK_REPORT.md`.
 
+## 5g. Chart rankings against 100,000 charts (`GDRK`)
+
+The request: "you show the ranking of the chart using 3000 charts - make this 1,00,000 charts; add the ranking of
+purusharthas, where the person is winning and where weakened; also in yogas, put the line under yogas, ranking in %".
+
+* `pipeline/reference_sample.mjs` builds random charts inside the app (jsdom). It uses the app's `GD_buildReference()`
+  generator, seed 12345, 1900-2020, latitude 8-35 N, longitude 68-97 E, IST, Lahiri.
+  * Per chart it records the vitality score and its parts, plus Bhava Bala, SAV and lord quality for each house.
+  * It also records the core yogas with strength %, the Encyclopedia yogas and web-library birth-chart rules with
+    their level, and the yoga counts.
+  * It works in resumable blocks of 500 charts on 2 workers; 100,000 charts take about 2.5 hours.
+* `pipeline/reference_build.py` aggregates the sample into `data/reference/ranking_reference.json` (counts only, no
+  texts). It records how the old frozen 3,000-value list compares: that list came from an earlier version of the
+  scoring code, and today's code gives a median 0.2 lower for the same charts.
+* `app-integration/rank_module.js` (`window.GDRK`) and migration 0008 (14 anchored patches):
+  * the app's `percentile()` reads the 100,000-chart histogram; `REFQ` is kept unchanged as the fallback;
+  * a Rankings section before *Yogas and doshas*, a purushartha card under Chart vitality, purushartha chips on the
+    Summary page, a yoga-ranking card at the top of the Yogas section, and a ranking line on every yoga card;
+  * a rail entry, a chip and a text-report block.
+* Purushartha score: Dharma 1-5-9, Artha 2-6-10, Kama 3-7-11, Moksha 4-8-12.
+  * Each house score is the mean z of Bhava Bala, SAV and lord quality (equal weights, this tool's choice), on a
+    50 ± 10 scale.
+  * Each aim is ranked against its own 100,000-chart distribution. Winning means the 60th percentile or above;
+    weakened means below the 40th.
+* `pipeline/ranking_report.py` writes `docs/RANKING_REPORT.md`.
+
 ## 6. Running the pipeline
 
 ```
@@ -469,6 +496,9 @@ $PY knowledge-base/pipeline/segment.py         # passages (all docs, or pass a p
 $PY knowledge-base/pipeline/build_kb.py        # rules + library + manifest + reports + import log
 python3 knowledge-base/pipeline/web_rules.py  # web-sourced rules -> data/web_rules/web_rules.json
 python3 knowledge-base/pipeline/web_bulk.py --fetch   # web rule library -> data/web_rules_bulk/ (inputs from pinned commits)
+cp kb_work/app/MyFuture1.htm kb_work/rank/sample_app.htm   # freeze the engine used for the sample
+for w in 0 1; do NODE_PATH=<jsdom> node --max-old-space-size=1500 knowledge-base/pipeline/reference_sample.mjs kb_work/rank/sample_app.htm kb_work/rank/out $w 2 100000 & done; wait
+$PY knowledge-base/pipeline/reference_build.py # -> data/reference/ranking_reference.json
 $PY knowledge-base/pipeline/integrate_app.py   # patched app in kb_work/app/
 NODE_PATH=<jsdom> node knowledge-base/tests/app_regression.mjs kb_work/app/MyFuture1.orig.htm kb_work/app/MyFuture1.htm kb_work/app/MyFuture.library.js
 ```
@@ -542,7 +572,23 @@ On the sample chart it found 17 yogas, one of them (Sun in 11th, range 2611–26
 from the source conditions (its own YDL parser and NakshatraVerse interpreter), checks Strong/Maha on the Navamsa, and
 re-derives dasha, transit and tarabala windows. Last run: all checks pass, 0 mismatches (numbers in the report, §8).
 
+`tests/gdrk_test.mjs` checks the rankings:
+* the app's own `GD_buildReference()` reproduces the sample's first charts;
+* the vitality percentile equals an independent count over the 100,000 values;
+* 60 sample charts are rebuilt in the app, and their house and purushartha scores and percentiles match the build
+  script's values;
+* every yoga card carries a ranking line, and the numbers in each line are re-derived from the counts;
+* the section, rail, chip, summary and report are present, with no runtime errors.
+
+Last run (100,000 charts, 0 failed to build): gdrk 22/22. Also: gdwb 23/23, gdye 27/27, gdwr 25/25, gdpd 18/18,
+gdyt 14/14, regression 8/8 with no new errors, and the app self-test 47/50 (the same 3 failures as the original file). The gdye panel-order check now skips the one-line `#gdrkYogas`
+card that 0008 puts above the Encyclopedia panel.
+
 ## 8. Known limitations (exact)
+
+* **Rankings.** The 100,000 charts share the old sample's population: Indian coordinates, 1900-2020, IST, Lahiri.
+  A percentile compares charts with charts scored by the same rules. It is not a probability of success, and it
+  is not a ranking of people. The equal weights in the house score are this tool's choice.
 
 * **Web rule library.** The texts are the sources' translations and summaries, not verses. 10,000+ distinct rules
   with checkable conditions do not exist in the usable open databases. The 4,067 applied rules are the full set

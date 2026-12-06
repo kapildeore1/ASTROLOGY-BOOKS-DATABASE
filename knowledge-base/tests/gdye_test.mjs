@@ -100,7 +100,11 @@ info.timing_counts = { mdWindows: S.detected.reduce((s, x) => s + ((x.timing.mds
 // 4. visible everywhere the app lists yogas (migration 0004)
 {
   const y = d.getElementById('yogas');
-  checks.encyclopedia_panel_first_in_yogas = !!y.firstElementChild && y.firstElementChild.id === 'gdyeEnc';
+  // migration 0008 places the one-line yoga-ranking card (#gdrkYogas) above it; the encyclopedia panel stays
+  // first among the yoga lists
+  const kids = [...y.children].filter(e => e.id !== 'gdrkYogas');
+  info.yogas_children_head = [...y.children].slice(0, 3).map(e => e.id || e.className);
+  checks.encyclopedia_panel_first_in_yogas = !!kids[0] && kids[0].id === 'gdyeEnc';
   const sm = d.getElementById('gdyeSummary');
   const pills = sm ? sm.querySelectorAll('[data-goto="s-yogas"]') : [];
   checks.summary_shows_encyclopedia_yogas = !!sm && d.getElementById('summary').contains(sm) && pills.length > 0;

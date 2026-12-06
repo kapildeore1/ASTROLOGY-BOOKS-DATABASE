@@ -1,11 +1,11 @@
 {
  "id": "0001_kb_ext",
- "applied": "2026-12-06T09:38:39Z",
+ "applied": "2026-12-06T12:21:17Z",
  "base_file": "MyFuture1.htm (user upload)",
  "base_sha1": "f3a9fd4c77c376c60ec7419a832cc203c76e8ff3",
- "result_sha1": "ceecc2fdc7acbaf6558bc55b901d7bb1949ec4ba",
+ "result_sha1": "e39e0eb24385290c4f88fb3aa18aa89f187eec1d",
  "base_bytes": 3810269,
- "result_bytes": 11237955,
+ "result_bytes": 11571109,
  "ext_payload_b64_bytes": 2456264,
  "ext_version": "kb-ext-1",
  "ext_rules": 6666,
@@ -14,10 +14,28 @@
  "modules": {
   "kb_ext_module.js": "bb2e1e03405d",
   "yoga_timeline_module.js": "e7e7efeb837b",
-  "yoga_encyclopedia_module.js": "d2a193a47604",
+  "yoga_encyclopedia_module.js": "91391f3209e4",
   "planet_delivery_module.js": "e1b83d5d8127",
   "web_rules_module.js": "edb1bd50a510",
-  "web_bulk_module.js": "6da29c71368b"
+  "web_bulk_module.js": "75acae8baa1c",
+  "rank_module.js": "f36f4ce85324"
+ },
+ "ranking_reference": {
+  "charts": 100000,
+  "failed": 0,
+  "payload_bytes": 306582,
+  "check_first_3000": {
+   "sample_charts_0_2999": 3000,
+   "refq_values": 3000,
+   "identical": false,
+   "differences": 2809,
+   "refq_median": 57.8,
+   "new_median_same_charts": 57.6,
+   "refq_mean": 57.843,
+   "new_mean_same_charts": 57.758,
+   "max_abs_difference_sorted": 1.5,
+   "note": "REFQ was frozen from an earlier version of the scoring code; the current code's GD_buildReference() reproduces the new sample"
+  }
  },
  "web_bulk_payload_bytes": 4104169,
  "web_bulk_payload_sha1": "1a7ee3d6863c",
@@ -67,7 +85,8 @@
   "0004 encyclopedia yogas on the summary, dashboard, text report and predictions chip bar; panel moved to the top of Yogas",
   "0005 planet delivery (GDPD): Shayanadi + all BPHS ch. 45 avasthas, per-planet verse effects, protection / rescue / delay / denial rules, dasha timing",
   "0006 web-sourced rules (GDWR): 22 cited practitioner rules from websites / social media / shared documents, applied to the chart with rule reference, strength, cancellations and delivery timeframes, in a separate Predictions section",
-  "0007 web rule library (GDWB): 4,000+ rules from open-source Jyotish rule databases (saravali9, VedAstro, VedicJyotish, PyJHora, NakshatraVerse, astro-skill, ndastro) evaluated on the chart with reference, strength, cancellations and delivery timeframe; separate Predictions section after the web-sourced rules"
+  "0007 web rule library (GDWB): 4,000+ rules from open-source Jyotish rule databases (saravali9, VedAstro, VedicJyotish, PyJHora, NakshatraVerse, astro-skill, ndastro) evaluated on the chart with reference, strength, cancellations and delivery timeframe; separate Predictions section after the web-sourced rules",
+  "0008 chart rankings (GDRK): 100,000-chart reference sample; vitality percentile, purushartha and house rankings, a ranking line under every yoga card"
  ],
  "patches": [
   {
@@ -269,6 +288,76 @@
    "patch": "text report: web rule library section",
    "anchor_sha1": "f9cf7a3ce7c5",
    "anchor_preview": "window.GDWR.reportLines(ch, typeof ref !== 'undefined' ? ref : Date.now()).forEach(x => L."
+  },
+  {
+   "patch": "vitality percentile reads the 100,000-chart distribution (REFQ kept for comparison)",
+   "anchor_sha1": "a5181a7a9303",
+   "anchor_preview": "function percentile(v) {\n  if (!REFQ.length) return 50;"
+  },
+  {
+   "patch": "vitality card: sample size in the headline",
+   "anchor_sha1": "f7675b7dfbe2",
+   "anchor_preview": "of 3,000 randomly generated charts (1900 to 2020, Indian latitudes) scored by this same co"
+  },
+  {
+   "patch": "vitality card: sample size in the explanation",
+   "anchor_sha1": "c0e98167a899",
+   "anchor_preview": "The percentile is against 3,000 charts scored by this same code"
+  },
+  {
+   "patch": "overview: purushartha ranking card under the vitality card",
+   "anchor_sha1": "7a9f7bb47513",
+   "anchor_preview": "It is not a ranking of people.\"}</p></div>`;"
+  },
+  {
+   "patch": "rankings section before Yogas and doshas",
+   "anchor_sha1": "b96bd68c4104",
+   "anchor_preview": "<section data-tab=\"predictions\" id=\"s-yogas\">"
+  },
+  {
+   "patch": "render the rankings together with the yogas",
+   "anchor_sha1": "5871777a066f",
+   "anchor_preview": "  if (window.GDWB) { try { window.GDWB.render(ch, Date.now()); } catch (e) { if (window.GD"
+  },
+  {
+   "patch": "yoga ranking summary at the top of Yogas and doshas",
+   "anchor_sha1": "0994cfb1c6a6",
+   "anchor_preview": "$('yogas').innerHTML = ((window.GDYE"
+  },
+  {
+   "patch": "ranking line under every core yoga with a strength %",
+   "anchor_sha1": "2be105b638d4",
+   "anchor_preview": "<div class=\"eff\">${esc(y.effect)}</div>${bar}${why}${timing}${meta}</div>`;"
+  },
+  {
+   "patch": "ranking line under every pattern yoga",
+   "anchor_sha1": "440009b5fb67",
+   "anchor_preview": "so no strength percentage or period is given.</div>${meta}</div>`;"
+  },
+  {
+   "patch": "ranking line in every Yoga Phala deep-reading card",
+   "anchor_sha1": "4c6e671fae36",
+   "anchor_preview": "<div class=\"in\" style=\"padding:10px;display:grid;gap:8px\">${r.sections.map(secHTML).join('"
+  },
+  {
+   "patch": "page map / report builder: rankings section",
+   "anchor_sha1": "2759142d5638",
+   "anchor_preview": "        { id: 's-yogas', label: 'Detected Yogas & Doshas', subs: [] },\n"
+  },
+  {
+   "patch": "predictions chip bar: rankings chip",
+   "anchor_sha1": "64c59e6d7e4c",
+   "anchor_preview": "['s-yogas', 'Encyclopedia yogas', null], "
+  },
+  {
+   "patch": "summary page: purushartha ranking",
+   "anchor_sha1": "abe524ca7630",
+   "anchor_preview": "    ${window.GDWB ? window.GDWB.summaryHTML(ch, typeof ref !== 'undefined' ? ref : Date.no"
+  },
+  {
+   "patch": "text report: rankings section",
+   "anchor_sha1": "6f7d0b063dc3",
+   "anchor_preview": "window.GDWB.reportLines(ch, typeof ref !== 'undefined' ? ref : Date.now()).forEach(x => L."
   }
  ],
  "rollback": "python knowledge-base/pipeline/integrate_app.py --revert  (or use the untouched original upload)"

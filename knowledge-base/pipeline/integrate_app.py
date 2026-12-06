@@ -41,6 +41,8 @@ MODULE_WR = KB / "app-integration" / "web_rules_module.js"
 WR_DATA = DATA / "web_rules" / "web_rules.json"
 MODULE_WB = KB / "app-integration" / "web_bulk_module.js"
 WB_DATA = DATA / "web_rules_bulk" / "web_bulk_data.js"
+MODULE_RK = KB / "app-integration" / "rank_module.js"
+RK_DATA = DATA / "reference" / "ranking_reference.json"
 YOGA_RULES = WORK / "build" / "yoga_rules.json"
 ORIG_SHA1 = "f3a9fd4c77c376c60ec7419a832cc203c76e8ff3"
 MIG = DATA / "migrations"
@@ -81,7 +83,7 @@ def compact_ext(ext):
     return {k: v for k, v in ext.items() if k != "rules"} | {"rules": rules, "verificationNotes": notes}
 
 
-def patches(module_js, payload_b64, yt_js, ye_js="", ye_json="", pd_js="", pd_json="", wr_js="", wr_json="", wb_js="", wb_data_js=""):
+def patches(module_js, payload_b64, yt_js, ye_js="", ye_json="", pd_js="", pd_json="", wr_js="", wr_json="", wb_js="", wb_data_js="", rk_js="", rk_json="", rk_vit=None):
     ins = ('\n<script id="gd-kb-ext-payload">window.GD_KB_EXT_GZ = "' + payload_b64 + '";</script>\n'
            '<script id="gd-kb-ext-module">\n' + module_js + '\n</script>\n'
            '<script id="gd-yoga-timeline-module">\n' + yt_js + '\n</script>')
@@ -98,6 +100,9 @@ def patches(module_js, payload_b64, yt_js, ye_js="", ye_json="", pd_js="", pd_js
     if wb_js:
         ins += ('\n<script id="gd-web-bulk-data">\n' + wb_data_js + '\n</script>\n'
                 '<script id="gd-web-bulk-module">\n' + wb_js + '\n</script>')
+    if rk_js:
+        ins += ('\n<script type="application/json" id="gd-rank-data">' + rk_json + '</script>\n'
+                '<script id="gd-rank-module">\n' + rk_js + '\n</script>')
     return [
         ("insert extension payload + module after the KB loader",
          "  window.__kbReady = window.GD_loadKB();\n})();\n</script>",
@@ -203,7 +208,7 @@ def patches(module_js, payload_b64, yt_js, ye_js="", ye_json="", pd_js="", pd_js
          "window.GDYE.reportLines(ch, typeof ref !== 'undefined' ? ref : Date.now()).forEach(x => L.push(x)); }",
          "window.GDYE.reportLines(ch, typeof ref !== 'undefined' ? ref : Date.now()).forEach(x => L.push(x)); }\n"
          "  if (window.GDPD) { hr('Planet delivery (BPHS ch. 45 avasthas)'); window.GDPD.reportLines(ch, typeof ref !== 'undefined' ? ref : Date.now()).forEach(x => L.push(x)); }"),
-    ] + (patches_0006() if wr_js else []) + (patches_0007() if wb_js else [])
+    ] + (patches_0006() if wr_js else []) + (patches_0007() if wb_js else []) + (patches_0008(rk_vit) if rk_js else [])
 
 
 def patches_0007():
@@ -234,6 +239,69 @@ def patches_0007():
          "window.GDWR.reportLines(ch, " + REF + ").forEach(x => L.push(x)); }",
          "window.GDWR.reportLines(ch, " + REF + ").forEach(x => L.push(x)); }\n"
          "  if (window.GDWB) { hr('Web rule library (open-source rule databases)'); window.GDWB.reportLines(ch, " + REF + ").forEach(x => L.push(x)); }"),
+    ]
+
+
+def patches_0008(vit):
+    """0008: chart rankings (GDRK) against a 100,000-chart reference sample - vitality percentile, purusharthas, houses, a ranking line under every yoga."""
+    REF = "typeof ref !== 'undefined' ? ref : Date.now()"
+    n = sum(vit["c"])
+    refh = json.dumps({"lo": vit["lo"], "n": n, "c": vit["c"]}, separators=(",", ":"))
+    N = f"{n:,}"
+    return [
+        ("vitality percentile reads the 100,000-chart distribution (REFQ kept for comparison)",
+         "function percentile(v) {\n  if (!REFQ.length) return 50;",
+         "/* GDRK (migration 0008): " + N + "-chart reference built by knowledge-base/pipeline/reference_sample.mjs with the\n"
+         "   same generator and seed as GD_buildReference(), scored by the current code. REFQ above was frozen from an\n"
+         "   earlier version of the scoring code; it is kept unchanged as the fallback. Counts per 0.1 bin from lo/10. */\n"
+         "const REFH = " + refh + ";\n"
+         "function percentile(v) {\n"
+         "  if (REFH && REFH.n) { const k = Math.floor(v * 10 + 1e-9) - REFH.lo; let s = 0; for (let i = 0; i <= Math.min(k, REFH.c.length - 1); i++) s += REFH.c[i]; return Math.max(0, Math.min(100, Math.round(s / REFH.n * 100))); }\n"
+         "  if (!REFQ.length) return 50;"),
+        ("vitality card: sample size in the headline",
+         "of 3,000 randomly generated charts (1900 to 2020, Indian latitudes) scored by this same code.",
+         "of " + N + " randomly generated charts (1900 to 2020, Indian latitudes) scored by this same code."),
+        ("vitality card: sample size in the explanation",
+         "The percentile is against 3,000 charts scored by this same code",
+         "The percentile is against " + N + " charts scored by this same code"),
+        ("overview: purushartha ranking card under the vitality card",
+         "It is not a ranking of people.\"}</p></div>`;",
+         "It is not a ranking of people.\"}</p></div>`;\n  if (window.GDRK) { try { h += window.GDRK.overviewHTML(ch); } catch (e) { if (window.GDDiag) window.GDDiag.note('GDRK', e); } }"),
+        ("rankings section before Yogas and doshas",
+         '<section data-tab="predictions" id="s-yogas">',
+         '<section data-tab="predictions" id="s-rank"><div class="head"><h2>Rankings \u2014 this chart against ' + N + ' charts</h2>'
+         '<p>Chart vitality, the four purusharthas (Dharma, Artha, Kama, Moksha) and all twelve houses, each as a percentile of ' + N + ' random charts built and scored by this same code: where the chart is winning and where it is weaker.</p></div>'
+         '<div id="gdRank"></div></section>\n  <section data-tab="predictions" id="s-yogas">'),
+        ("render the rankings together with the yogas",
+         "  if (window.GDWB) { try { window.GDWB.render(ch, Date.now()); } catch (e) { if (window.GDDiag) window.GDDiag.note('GDWB', e); } }\n",
+         "  if (window.GDWB) { try { window.GDWB.render(ch, Date.now()); } catch (e) { if (window.GDDiag) window.GDDiag.note('GDWB', e); } }\n"
+         "  if (window.GDRK) { try { window.GDRK.render(ch, Date.now()); } catch (e) { if (window.GDDiag) window.GDDiag.note('GDRK', e); } }\n"),
+        ("yoga ranking summary at the top of Yogas and doshas",
+         "$('yogas').innerHTML = ((window.GDYE",
+         "$('yogas').innerHTML = (window.GDRK ? window.GDRK.yogaSummaryHTML(ch, ref) : '') + ((window.GDYE"),
+        ("ranking line under every core yoga with a strength %",
+         '<div class="eff">${esc(y.effect)}</div>${bar}${why}${timing}${meta}</div>`;',
+         '<div class="eff">${esc(y.effect)}</div>${bar}${window.GDRK ? window.GDRK.coreLine(y) : \'\'}${why}${timing}${meta}</div>`;'),
+        ("ranking line under every pattern yoga",
+         "so no strength percentage or period is given.</div>${meta}</div>`;",
+         "so no strength percentage or period is given.</div>${window.GDRK ? window.GDRK.coreLine(y) : ''}${meta}</div>`;"),
+        ("ranking line in every Yoga Phala deep-reading card",
+         '<div class="in" style="padding:10px;display:grid;gap:8px">${r.sections.map(secHTML).join(\'\')}</div></details>`',
+         '<div class="in" style="padding:10px;display:grid;gap:8px">${window.GDRK ? window.GDRK.coreLine(r.y) : \'\'}${r.sections.map(secHTML).join(\'\')}</div></details>`'),
+        ("page map / report builder: rankings section",
+         "        { id: 's-yogas', label: 'Detected Yogas & Doshas', subs: [] },\n",
+         "        { id: 's-rank', label: 'Rankings (vitality, purusharthas, houses vs " + N + " charts)', subs: [] },\n"
+         "        { id: 's-yogas', label: 'Detected Yogas & Doshas', subs: [] },\n"),
+        ("predictions chip bar: rankings chip",
+         "['s-yogas', 'Encyclopedia yogas', null], ",
+         "['s-rank', 'Rankings', null], ['s-yogas', 'Encyclopedia yogas', null], "),
+        ("summary page: purushartha ranking",
+         "    ${window.GDWB ? window.GDWB.summaryHTML(ch, " + REF + ") : ''}",
+         "    ${window.GDWB ? window.GDWB.summaryHTML(ch, " + REF + ") : ''}\n    ${window.GDRK ? window.GDRK.summaryHTML(ch) : ''}"),
+        ("text report: rankings section",
+         "window.GDWB.reportLines(ch, " + REF + ").forEach(x => L.push(x)); }",
+         "window.GDWB.reportLines(ch, " + REF + ").forEach(x => L.push(x)); }\n"
+         "  if (window.GDRK) { hr('Rankings against " + N + " charts'); window.GDRK.reportLines(ch, " + REF + ").forEach(x => L.push(x)); }"),
     ]
 
 
@@ -293,8 +361,12 @@ def main():
     wb_js = MODULE_WB.read_text("utf-8")
     wb_data_js = WB_DATA.read_text("utf-8").replace("</", "<\\/")
     wb_stats = json.load(open(DATA / "web_rules_bulk" / "web_bulk_stats.json", encoding="utf-8"))
+    rk_js = MODULE_RK.read_text("utf-8") if RK_DATA.exists() else ""
+    rk_data = json.load(open(RK_DATA, encoding="utf-8")) if RK_DATA.exists() else None
+    rk_json = json.dumps(rk_data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/") if rk_data else ""
     applied = []
-    for desc, old, new in patches(module_js, payload, yt_js, ye_js, ye_json, pd_js, pd_json, wr_js, wr_json, wb_js, wb_data_js):
+    for desc, old, new in patches(module_js, payload, yt_js, ye_js, ye_json, pd_js, pd_json, wr_js, wr_json, wb_js, wb_data_js,
+                                  rk_js, rk_json, rk_data["vitality"] if rk_data else None):
         n = html.count(old)
         if n != 1:
             sys.exit(f"anchor for '{desc}' matched {n} times (expected 1) - nothing written")
@@ -315,7 +387,10 @@ def main():
                        "yoga_encyclopedia_module.js": sha1(ye_js.encode())[:12],
                        "planet_delivery_module.js": sha1(pd_js.encode())[:12],
                        "web_rules_module.js": sha1(wr_js.encode())[:12],
-                       "web_bulk_module.js": sha1(wb_js.encode())[:12]},
+                       "web_bulk_module.js": sha1(wb_js.encode())[:12],
+                       "rank_module.js": sha1(rk_js.encode())[:12] if rk_js else None},
+           "ranking_reference": ({"charts": rk_data["n"], "failed": rk_data["failed"], "payload_bytes": len(rk_json.encode()),
+                                  "check_first_3000": rk_data["check_first_3000"]} if rk_data else None),
            "web_bulk_payload_bytes": len(wb_data_js.encode()), "web_bulk_payload_sha1": sha1(WB_DATA.read_bytes())[:12],
            "web_bulk": {k: wb_stats[k] for k in ("rules_total", "distinct_natal_conditions", "by_source", "by_kind", "merged_copies_total", "not_encoded_total")},
            "planet_delivery_payload_bytes": len(pd_json.encode()),
@@ -326,7 +401,8 @@ def main():
                         "0004 encyclopedia yogas on the summary, dashboard, text report and predictions chip bar; panel moved to the top of Yogas",
                         "0005 planet delivery (GDPD): Shayanadi + all BPHS ch. 45 avasthas, per-planet verse effects, protection / rescue / delay / denial rules, dasha timing",
                         "0006 web-sourced rules (GDWR): 22 cited practitioner rules from websites / social media / shared documents, applied to the chart with rule reference, strength, cancellations and delivery timeframes, in a separate Predictions section",
-                        "0007 web rule library (GDWB): 4,000+ rules from open-source Jyotish rule databases (saravali9, VedAstro, VedicJyotish, PyJHora, NakshatraVerse, astro-skill, ndastro) evaluated on the chart with reference, strength, cancellations and delivery timeframe; separate Predictions section after the web-sourced rules"],
+                        "0007 web rule library (GDWB): 4,000+ rules from open-source Jyotish rule databases (saravali9, VedAstro, VedicJyotish, PyJHora, NakshatraVerse, astro-skill, ndastro) evaluated on the chart with reference, strength, cancellations and delivery timeframe; separate Predictions section after the web-sourced rules",
+                        "0008 chart rankings (GDRK): 100,000-chart reference sample; vitality percentile, purushartha and house rankings, a ranking line under every yoga card"],
            "patches": applied,
            "rollback": "python knowledge-base/pipeline/integrate_app.py --revert  (or use the untouched original upload)"}
     dump_json(MIG / "0001_kb_ext.json", rec)
