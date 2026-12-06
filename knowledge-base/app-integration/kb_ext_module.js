@@ -109,18 +109,42 @@ function recFold(r) {
   }
   return r._f;
 }
-function hasEntity(r, id) {
+/* Speed (v2): the folded title and the set of words of each record are cached, and every
+   record/entity answer is memoised, so repeated searches (one per life area, one per yoga
+   card) no longer re-fold and re-scan 9,000 texts. The answers are the same as before: an alias
+   of one word is a whole word of the folded text, and an alias of several words is still found
+   with the same ' alias ' substring test, after a quick check that its first word occurs. */
+function recWords(r) {
+  if (r._w === undefined) Object.defineProperty(r, '_w', { value: new Set(recFold(r).split(' ')), enumerable: false, writable: true, configurable: true });
+  return r._w;
+}
+function titleFold(r) {
+  if (r._t === undefined) Object.defineProperty(r, '_t', { value: ' ' + fold((r.subjectDetail || '') + ' ' + (r.chapterTitle || '')) + ' ', enumerable: false, writable: true, configurable: true });
+  return r._t;
+}
+function hasEntityRaw(r, id) {
   if (r.entities && r.entities.indexOf(id) >= 0) return true;
   const e = byEnt.get(id); if (!e) return false;
-  const f = recFold(r);
   if (e.type === 'graha' && r.planets && r.planets.indexOf(e.index) >= 0) return true;
   if (e.type === 'bhava' && r.houses && r.houses.indexOf(e.index + 1) >= 0) return true;
-  return e._folds.some(a => f.indexOf(' ' + a + ' ') >= 0);
+  const W = recWords(r);
+  return e._folds.some(a => {
+    const sp = a.indexOf(' ');
+    if (sp < 0) return W.has(a);
+    return W.has(a.slice(0, sp)) && recFold(r).indexOf(' ' + a + ' ') >= 0;
+  });
+}
+function hasEntity(r, id) {
+  let m = r._em;
+  if (m === undefined) { m = {}; Object.defineProperty(r, '_em', { value: m, enumerable: false, writable: true, configurable: true }); }
+  const v = m[id];
+  if (v !== undefined) return v;
+  return (m[id] = hasEntityRaw(r, id));
 }
 function scoreRec(r, x) {
   let s = 0;
   const f = recFold(r);
-  const title = ' ' + fold((r.subjectDetail || '') + ' ' + (r.chapterTitle || '')) + ' ';
+  const title = titleFold(r);
   for (const id of x.entities) {
     if (!hasEntity(r, id)) continue;
     s += 12;
@@ -158,29 +182,47 @@ X.cite = cite;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* Classical verses for a yoga detected by the existing engine. */
+const yMemo = new Map();
+function memoBy(kind, name, limit, f) {
+  const k = kind + '|' + name + '|' + (limit || '') + '|' + root.GD_KB.rules.length;
+  if (!yMemo.has(k)) yMemo.set(k, f());
+  return yMemo.get(k);
+}
 X.yogaCites = function (name, limit) {
   if (!X.ready || !root.GD_KB) return [];
+  return memoBy('c', name, limit, () => yogaCitesRaw(name, limit));
+};
+function yogaCitesRaw(name, limit) {
   const x = expand(String(name || '').replace(/\(.*?\)/g, ''));
   const yogaEnts = x.entities.filter(id => id.startsWith('yoga:'));
   if (!yogaEnts.length) return [];
-  const about = r => { const t = ' ' + fold((r.subjectDetail || '') + ' ' + (r.chapterTitle || '')) + ' ';
+  const about = r => { const t = titleFold(r);
     return yogaEnts.some(id => byEnt.get(id)._folds.some(a => t.indexOf(' ' + a + ' ') >= 0)) ? 2 : 0; };
   return root.GD_KB.rules.filter(r => r.subject === 'yoga' && r.ext && yogaEnts.some(id => hasEntity(r, id)))
     .map(r => ({ r, k: about(r) + (r.interpretation ? 1 : 0) })).sort((a, b) => b.k - a.k).map(o => o.r).slice(0, limit || 6);
-};
+}
 /* Statements in the books that weaken or cancel a yoga. Found by wording only;
    they are listed for reading and are NOT evaluated against the chart. */
 const CANCEL = /\b(cancel(?:s|led|lation|ling)?|bhanga|nullif(?:y|ied|ies)|annul(?:s|led)?|neutrali[sz](?:e|es|ed)|counteract(?:s|ed)?|ineffective|no\s+effect|(?:will|would|does|do)\s+not\s+(?:produce|give|operate|materiali[sz]e|fructify|hold)|is\s+lost|spoil(?:s|ed|t)?|destroy(?:s|ed)?\s+the\s+(?:yoga|good)|becomes?\s+(?:weak|useless|futile|void)|rendered\s+(?:void|useless|ineffective))\b/i;
+let cancelPool = null;
 X.yogaCancellations = function (name, limit) {
   if (!X.ready || !root.GD_KB) return [];
+  return memoBy('x', name, limit, () => yogaCancellationsRaw(name, limit));
+};
+function yogaCancellationsRaw(name, limit) {
   const x = expand(String(name || '').replace(/\(.*?\)/g, ''));
   const yogaEnts = x.entities.filter(id => id.startsWith('yoga:'));
   if (!yogaEnts.length) return [];
   const folds = yogaEnts.flatMap(id => (byEnt.get(id) || { _folds: [] })._folds);
   const out = [];
-  for (const r of root.GD_KB.rules) {
+  // the wording test does not depend on the yoga: run it once over the KB, in KB order (same result, far fewer entity scans)
+  if (!cancelPool || cancelPool.n !== root.GD_KB.rules.length) {
+    cancelPool = root.GD_KB.rules.filter(r => r.ext && !((r.garbleScore || 0) > 0.12) && CANCEL.test(r.translation || ''));
+    cancelPool.n = root.GD_KB.rules.length;
+  }
+  for (const r of cancelPool) {
     if (out.length >= (limit || 6)) break;
-    if (!r.ext || (r.garbleScore || 0) > 0.12 || !yogaEnts.some(id => hasEntity(r, id)) || !CANCEL.test(r.translation || '')) continue;
+    if (!yogaEnts.some(id => hasEntity(r, id))) continue;
     const t = r.translation, m = CANCEL.exec(t);
     const a = Math.max(0, t.lastIndexOf('.', m.index - 1) + 1), b0 = t.indexOf('.', m.index + m[0].length);
     const b = b0 < 0 ? t.length : Math.min(t.length, b0 + 1, a + 500);

@@ -64,7 +64,7 @@ function placementDependent(n) {
 let DATA = null;
 E.data = function () {
   if (DATA) return DATA;
-  try { const el = document.getElementById('gd-yoga-enc-data'); DATA = el ? JSON.parse(el.textContent) : null; }
+  try { const el = document.getElementById('gd-yoga-enc-data'); DATA = el ? (root.GDZ ? root.GDZ.json('gd-yoga-enc-data') : JSON.parse(el.textContent)) : null; }
   catch (e) { if (root.GDDiag) root.GDDiag.note('gdye.data', e); DATA = null; }
   return DATA;
 };

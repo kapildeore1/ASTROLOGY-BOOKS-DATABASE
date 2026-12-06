@@ -29,6 +29,7 @@ search to it.
 | Web-sourced rules applied to the chart (`GDWR`) | **Done and tested.** 22 rules from 67 public sources (60 websites, 3 social-media posts, 4 shared documents, 1 wiki), 144 conditions, 315 quoted excerpts. A separate section in the Predictions tab shows, for every result: rule reference, strength, every cancellation and the delivery timeframe. Conflicting source views are kept side by side. See §5e and `docs/WEB_RULES_REPORT.md`. |
 | Web rule library: open-source rule databases applied to the chart (`GDWB`) | **Done and tested.** 4,067 rules from 7 open-source Jyotish projects (saravali9, VedAstro, VedicJyotish, PyJHora, NakshatraVerse, astro-skill, ndastro), plus 1,303 word-for-word copies merged as references; 667 entries not applied, each with its reason. 10,000+ distinct rules were not found and the count was not padded. A separate Predictions section shows reference, strength (D1/D9/vargas), cancellations and timing for each result, with search and filters. See §5f and `docs/WEB_RULES_BULK_REPORT.md`. |
 | Chart rankings against 100,000 charts (`GDRK`) | **Done and tested.** The vitality percentile now uses 100,000 charts instead of 3,000. They are built and scored by the app's own code, with the same generator and seed as `GD_buildReference()`. New: a purushartha ranking (Dharma / Artha / Kama / Moksha: percentile, rank 1-4, winning or weakened, house by house), all 12 houses ranked, and a 📊 Ranking line under every yoga card (core, Yoga Phala, Encyclopedia, web library). See §5g and `docs/RANKING_REPORT.md`. |
+| Smaller file, faster start (`GDZ`, migration 0009) | **Done and tested.** The file is 7.5 MB instead of 11.6 MB, and the app draws its panels in about half the time it took before. Nothing shown changes: the before and after builds were compared panel by panel. See §5h. |
 | Drive-only scans (3 × "लग्न फलभाग") | **Blocked.** See §8. |
 
 ## 2. Layout
@@ -484,6 +485,56 @@ purusharthas, where the person is winning and where weakened; also in yogas, put
     weakened means below the 40th.
 * `pipeline/ranking_report.py` writes `docs/RANKING_REPORT.md`.
 
+## 5h. Size and speed (`GDZ`, migration 0009)
+
+The request: "the tool is too heavy ... reduce file size, the operation is too heavy".
+
+What made it heavy (profiled in jsdom on the sample chart):
+* Size: the data blocks added by 0003-0008 were stored as plain JSON/JS, about 5 MB in all. The web rule library
+  alone was 4.1 MB.
+* Speed:
+  * The KB search re-folded and re-scanned about 9,000 texts on every query. It runs once per life area and once
+    per yoga card, about 2.7 s in jsdom.
+  * The web rule library's transit scans ran inside the Summary panel, about 1.5 s.
+  * Parsing the big plain data blocks added about 3 s.
+
+What 0009 changes:
+* **Compressed data blocks.** `perf_module.js` (`window.GDZ`, with the MIT-licensed tiny-inflate 1.0.3) stores the
+  web rule library, Encyclopedia yogas, planet delivery, web rules and ranking reference as gzip+base64. Each block
+  is decoded the first time its module asks for it; the web rule library takes about 40 ms.
+  * The decoded text is identical to the old plain block. When the `zopfli` package is installed, the build writes
+    the same gzip format about 6 % smaller.
+* **Faster KB search** (`kb_ext_module.js`).
+  * The folded title and the word set of each record are cached, and every record/entity answer is memoised.
+  * Citations and cancellation statements are memoised per yoga name, and the cancellation wording test runs once.
+  * The results are identical.
+* **Optional panels drawn in idle time.**
+  * The web rule library, web-sourced rules and planet delivery (panel and summary block) are drawn after the
+    app's own panels.
+  * The library's transit scans are split into one small job per planet, so no single step holds the page.
+* `integrate_app.py --no-compress` builds the previous layout.
+
+Result (jsdom, sample chart; a browser is faster, but the proportions hold):
+
+| | before 0009 | after 0009 | original app |
+|---|---:|---:|---:|
+| File size | 11.57 MB | 7.51 MB | 3.81 MB |
+| Load until ready | 10.0 s | 7.4 s | 7.0 s |
+| App panels drawn | 6.8 s | 3.5 s | 2.9 s |
+| Longest single freeze | 2.3 s | 1.0 s | 1.1 s (the app's own "More dashas") |
+
+Checked by `tests/gdz_equivalence.mjs`, which loads the old and the new build with the same clock and compares:
+* the HTML of the web rule library, web rules, planet delivery, rankings and yogas panels, and the summary blocks;
+* the text report;
+* 40 KB searches, and the citations and cancellations for every yoga;
+* the decoded data.
+
+All are identical except one. The old build drew the planet-delivery summary during its first render, before the
+book extension had finished loading, so it missed the "Delayed / later delivery" row. Drawn in idle time, it now
+equals the old build's own fully loaded result.
+
+The 100,000-chart ranking reference costs about 110 KB compressed, and nothing at run time.
+
 ## 6. Running the pipeline
 
 ```
@@ -499,7 +550,7 @@ python3 knowledge-base/pipeline/web_bulk.py --fetch   # web rule library -> data
 cp kb_work/app/MyFuture1.htm kb_work/rank/sample_app.htm   # freeze the engine used for the sample
 for w in 0 1; do NODE_PATH=<jsdom> node --max-old-space-size=1500 knowledge-base/pipeline/reference_sample.mjs kb_work/rank/sample_app.htm kb_work/rank/out $w 2 100000 & done; wait
 $PY knowledge-base/pipeline/reference_build.py # -> data/reference/ranking_reference.json
-$PY knowledge-base/pipeline/integrate_app.py   # patched app in kb_work/app/
+$PY knowledge-base/pipeline/integrate_app.py   # patched app in kb_work/app/ (--no-compress: without 0009; pip install zopfli: 6 % smaller)
 NODE_PATH=<jsdom> node knowledge-base/tests/app_regression.mjs kb_work/app/MyFuture1.orig.htm kb_work/app/MyFuture1.htm kb_work/app/MyFuture.library.js
 ```
 
@@ -580,7 +631,13 @@ re-derives dasha, transit and tarabala windows. Last run: all checks pass, 0 mis
 * every yoga card carries a ranking line, and the numbers in each line are re-derived from the counts;
 * the section, rail, chip, summary and report are present, with no runtime errors.
 
-Last run (100,000 charts, 0 failed to build): gdrk 22/22. Also: gdwb 23/23, gdye 27/27, gdwr 25/25, gdpd 18/18,
+`tests/gdz_equivalence.mjs <before.htm> <after.htm>` checks that migration 0009 changes nothing shown (§5h). The feature
+tests wait for the panels that 0009 draws in idle time.
+
+Last run after 0009: gdrk 22/22, gdwb 24/24, gdye 27/27, gdwr 25/25, gdpd 19/19, gdyt 14/14, regression 8/8,
+self-test 47/50 (unchanged), equivalence identical (one explained difference, §5h).
+
+Last run before 0009 (100,000 charts, 0 failed to build): gdrk 22/22. Also: gdwb 23/23, gdye 27/27, gdwr 25/25, gdpd 18/18,
 gdyt 14/14, regression 8/8 with no new errors, and the app self-test 47/50 (the same 3 failures as the original file). The gdye panel-order check now skips the one-line `#gdrkYogas`
 card that 0008 puts above the Encyclopedia panel.
 

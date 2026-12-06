@@ -57,7 +57,11 @@ const J = () => root.Jy || {};
 const PL = i => PLF[i] || '?';
 
 let DATA = null;
-G.data = function () { if (!DATA && root.GDWB_DATA) DATA = root.GDWB_DATA; return DATA; };
+G.data = function () {
+  // GDZ (0009): the payload block is stored gzip+base64 and run on first use
+  if (!DATA && !root.GDWB_DATA && root.GDZ) { try { root.GDZ.run('gd-web-bulk-data'); } catch (e) { if (root.GDDiag) root.GDDiag.note('gdwb.data', e); } }
+  if (!DATA && root.GDWB_DATA) DATA = root.GDWB_DATA; return DATA;
+};
 G._setData = d => { DATA = d; };
 
 /* ------------------------------------------------------------ context ---- */
@@ -266,6 +270,18 @@ function gdwrVerdict(name, ch, ref) {
   } catch (e) { return null; }
 }
 
+/* GDZ (0009): the transit scans behind G.analyse, split into small jobs (one planet each) that the
+   app runs in idle time before the panel is drawn, so no single step holds the page for long.
+   The results go into the same per-chart caches G.analyse reads; nothing else changes. */
+G.prewarm = function (ch, ref) {
+  const D = G.data(); if (!D || !ch || !ch.planets) return [];
+  ref = ref || Date.now();
+  const P = new Set();
+  D.rules.forEach(r => { if (r.kind === 'g') P.add(r.gp); else if (r.kind === 'b') P.add(r.bp); });
+  const jobs = [...P].filter(p => p != null).sort((a, b) => a - b).map(pid => () => segsFor(ch, pid, ref));
+  if (D.rules.some(r => r.kind === 't')) jobs.push(() => taraWindows(ch, ref));
+  return jobs;
+};
 G.analyse = function (ch, ref) {
   const D = G.data(); if (!D || !ch || !ch.planets) return null;
   ref = ref || Date.now();

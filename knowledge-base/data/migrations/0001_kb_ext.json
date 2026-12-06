@@ -1,25 +1,27 @@
 {
  "id": "0001_kb_ext",
- "applied": "2026-12-06T12:21:17Z",
+ "applied": "2026-12-06T14:28:53Z",
  "base_file": "MyFuture1.htm (user upload)",
  "base_sha1": "f3a9fd4c77c376c60ec7419a832cc203c76e8ff3",
- "result_sha1": "e39e0eb24385290c4f88fb3aa18aa89f187eec1d",
+ "result_sha1": "f5fc85b04eb0dfa4ec72af98aded3bac6f23a7ee",
  "base_bytes": 3810269,
- "result_bytes": 11571109,
- "ext_payload_b64_bytes": 2456264,
+ "result_bytes": 7512351,
+ "ext_payload_b64_bytes": 2352184,
  "ext_version": "kb-ext-1",
  "ext_rules": 6666,
  "base_rules": 2419,
- "library_file_bytes": 12028788,
+ "library_file_bytes": 11504040,
  "modules": {
-  "kb_ext_module.js": "bb2e1e03405d",
+  "kb_ext_module.js": "ceb64c432612",
   "yoga_timeline_module.js": "e7e7efeb837b",
-  "yoga_encyclopedia_module.js": "91391f3209e4",
-  "planet_delivery_module.js": "e1b83d5d8127",
-  "web_rules_module.js": "edb1bd50a510",
-  "web_bulk_module.js": "75acae8baa1c",
-  "rank_module.js": "f36f4ce85324"
+  "yoga_encyclopedia_module.js": "ddee4a44f268",
+  "planet_delivery_module.js": "a92511a1de4f",
+  "web_rules_module.js": "c30c9b0cd4ec",
+  "web_bulk_module.js": "440d6913e6a7",
+  "rank_module.js": "406609dfecdb",
+  "perf_module.js": "19ef7688e225"
  },
+ "compressed_data_blocks": true,
  "ranking_reference": {
   "charts": 100000,
   "failed": 0,
@@ -86,7 +88,8 @@
   "0005 planet delivery (GDPD): Shayanadi + all BPHS ch. 45 avasthas, per-planet verse effects, protection / rescue / delay / denial rules, dasha timing",
   "0006 web-sourced rules (GDWR): 22 cited practitioner rules from websites / social media / shared documents, applied to the chart with rule reference, strength, cancellations and delivery timeframes, in a separate Predictions section",
   "0007 web rule library (GDWB): 4,000+ rules from open-source Jyotish rule databases (saravali9, VedAstro, VedicJyotish, PyJHora, NakshatraVerse, astro-skill, ndastro) evaluated on the chart with reference, strength, cancellations and delivery timeframe; separate Predictions section after the web-sourced rules",
-  "0008 chart rankings (GDRK): 100,000-chart reference sample; vitality percentile, purushartha and house rankings, a ranking line under every yoga card"
+  "0008 chart rankings (GDRK): 100,000-chart reference sample; vitality percentile, purushartha and house rankings, a ranking line under every yoga card",
+  "0009 size and speed (GDZ): data blocks stored gzip+base64 and decoded on first use; web rule library, web rules and planet delivery drawn when the browser is idle; faster KB search (cached folds, memoised entity matches)"
  ],
  "patches": [
   {

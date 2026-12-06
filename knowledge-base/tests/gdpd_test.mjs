@@ -24,6 +24,9 @@ const dom = new JSDOM(fs.readFileSync(file, 'utf8'), { runScripts: 'dangerously'
     w.scrollTo = () => {}; w.Element.prototype.scrollIntoView = function () {};
     w.TextDecoder = TextDecoder; w.TextEncoder = TextEncoder; w.indexedDB = undefined; w.confirm = () => true; } });
 const w = dom.window, d = w.document;
+// migration 0009 (GDZ) draws the web rule library, web rules and planet delivery when the browser is idle:
+// wait until those deferred jobs are done (and their placeholders replaced)
+const gdzIdle = async () => { for (let i = 0; i < 600; i++) { if (!w.GDZ || (!w.GDZ.pending() && !w.document.querySelector('[data-gdz-pending]'))) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
 await new Promise(r => setTimeout(r, 1500));
 await w.Jy.kb.ready;
 const checks = {}, info = {};
@@ -35,14 +38,15 @@ const G = w.GDPD, Jy = w.Jy;
 checks.module_loaded = !!G && !!G.data();
 const D = G.data();
 // 1. UI
-w.showTab('strength', true); await new Promise(r => setTimeout(r, 1500));
+w.showTab('strength', true); await new Promise(r => setTimeout(r, 1500)); await gdzIdle();
 const sec = d.getElementById('s-grahaphala'), mount = d.getElementById('gdPlanetDelivery');
 checks.section_in_strength_tab = !!sec && sec.dataset.tab === 'strength';
 checks.nine_cards = !!mount && mount.querySelectorAll('[data-gdpd-planet]').length === 9;
 checks.rail_lists_section = !!d.querySelector('#secRail [data-goto="s-grahaphala"]');
 info.card_head = mount ? (mount.querySelector('[data-gdpd-planet="8"] h3') || {}).textContent : null;
-w.showTab('dashboard', true); await new Promise(r => setTimeout(r, 800));
-const sumHTML = G.summaryHTML(ch, ref);
+w.showTab('dashboard', true); await new Promise(r => setTimeout(r, 800)); await gdzIdle();
+const sumHTML = (G.summaryHTMLNow || G.summaryHTML)(ch, ref);
+checks.deferred_summary_filled_in_page = !w.GDZ || (!!w.document.getElementById('gdpdSummary') && !w.document.querySelector('[data-gdz-pending]'));
 checks.summary_html = /gdpdSummary/.test(sumHTML);
 let rep = ''; try { rep = w.GDesk.reportText(); } catch (e) { info.reportErr = String(e).slice(0, 160); }
 checks.text_report_section = /Planet delivery \(BPHS ch\. 45 avasthas\)/i.test(rep) && /Shayanadi/.test(rep);

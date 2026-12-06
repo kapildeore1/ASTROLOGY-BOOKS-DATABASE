@@ -42,6 +42,7 @@ WR_DATA = DATA / "web_rules" / "web_rules.json"
 MODULE_WB = KB / "app-integration" / "web_bulk_module.js"
 WB_DATA = DATA / "web_rules_bulk" / "web_bulk_data.js"
 MODULE_RK = KB / "app-integration" / "rank_module.js"
+MODULE_PERF = KB / "app-integration" / "perf_module.js"
 RK_DATA = DATA / "reference" / "ranking_reference.json"
 YOGA_RULES = WORK / "build" / "yoga_rules.json"
 ORIG_SHA1 = "f3a9fd4c77c376c60ec7419a832cc203c76e8ff3"
@@ -57,9 +58,34 @@ def sha1(b: bytes) -> str:
     return hashlib.sha1(b).hexdigest()
 
 
+def gz_bytes(raw: bytes) -> bytes:
+    """gzip, reproducible (mtime 0). 0009: with the optional 'zopfli' package the same gzip format is
+    written about 6 % smaller (any gzip reader - browser DecompressionStream, tiny-inflate - reads it)."""
+    try:
+        import zopfli.gzip
+        return zopfli.gzip.compress(raw, numiterations=5)
+    except ImportError:
+        return gzip.compress(raw, 9, mtime=0)
+
+
 def b64gz(obj) -> str:
     raw = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    return base64.b64encode(gzip.compress(raw, 9, mtime=0)).decode("ascii")
+    return base64.b64encode(gz_bytes(raw)).decode("ascii")
+
+
+def gz_text(text: str) -> str:
+    """gzip (mtime 0, so the build stays reproducible) + base64 of a data block (migration 0009)."""
+    return base64.b64encode(gz_bytes(text.encode("utf-8"))).decode("ascii")
+
+
+def data_block(block_id: str, text: str, kind: str, compress: bool) -> str:
+    """A data block of the extension. kind 'json' (read with JSON.parse) or 'js' (run as a script).
+    With compress (0009, default) the text is stored gzip+base64 and decoded on first use by GDZ."""
+    if compress:
+        return ('<script type="application/x-gzip-b64" id="%s" data-kind="%s">' % (block_id, kind)) + gz_text(text) + '</script>'
+    if kind == "json":
+        return '<script type="application/json" id="%s">' % block_id + text + '</script>'
+    return '<script id="%s">\n' % block_id + text + '\n</script>'
 
 
 def compact_ext(ext):
@@ -83,26 +109,35 @@ def compact_ext(ext):
     return {k: v for k, v in ext.items() if k != "rules"} | {"rules": rules, "verificationNotes": notes}
 
 
-def patches(module_js, payload_b64, yt_js, ye_js="", ye_json="", pd_js="", pd_json="", wr_js="", wr_json="", wb_js="", wb_data_js="", rk_js="", rk_json="", rk_vit=None):
-    ins = ('\n<script id="gd-kb-ext-payload">window.GD_KB_EXT_GZ = "' + payload_b64 + '";</script>\n'
+def patches(module_js, payload_b64, yt_js, ye_js="", ye_json="", pd_js="", pd_json="", wr_js="", wr_json="", wb_js="", wb_data_js="", rk_js="", rk_json="", rk_vit=None, perf_js=""):
+    cz = bool(perf_js)   # 0009: compressed data blocks + deferred optional panels (GDZ)
+    ins = (('\n<script id="gd-perf-module">\n' + perf_js + '\n</script>' if cz else '') +
+           '\n<script id="gd-kb-ext-payload">window.GD_KB_EXT_GZ = "' + payload_b64 + '";</script>\n'
            '<script id="gd-kb-ext-module">\n' + module_js + '\n</script>\n'
            '<script id="gd-yoga-timeline-module">\n' + yt_js + '\n</script>')
     if ye_js:
-        ins += ('\n<script type="application/json" id="gd-yoga-enc-data">' + ye_json + '</script>\n'
+        ins += ('\n' + data_block("gd-yoga-enc-data", ye_json, "json", cz) + '\n'
                 '<script id="gd-yoga-enc-module">\n' + ye_js + '\n</script>\n'
                 '<style id="gd-yoga-lib-removed">#s-yogas-lib{display:none!important}</style>')
     if pd_js:
-        ins += ('\n<script type="application/json" id="gd-planet-delivery-data">' + pd_json + '</script>\n'
+        ins += ('\n' + data_block("gd-planet-delivery-data", pd_json, "json", cz) + '\n'
                 '<script id="gd-planet-delivery-module">\n' + pd_js + '\n</script>')
     if wr_js:
-        ins += ('\n<script type="application/json" id="gd-web-rules-data">' + wr_json + '</script>\n'
+        ins += ('\n' + data_block("gd-web-rules-data", wr_json, "json", cz) + '\n'
                 '<script id="gd-web-rules-module">\n' + wr_js + '\n</script>')
     if wb_js:
-        ins += ('\n<script id="gd-web-bulk-data">\n' + wb_data_js + '\n</script>\n'
+        ins += ('\n' + data_block("gd-web-bulk-data", wb_data_js, "js", cz) + '\n'
                 '<script id="gd-web-bulk-module">\n' + wb_js + '\n</script>')
     if rk_js:
-        ins += ('\n<script type="application/json" id="gd-rank-data">' + rk_json + '</script>\n'
+        ins += ('\n' + data_block("gd-rank-data", rk_json, "json", cz) + '\n'
                 '<script id="gd-rank-module">\n' + rk_js + '\n</script>')
+    if cz:
+        # the optional, heavy panels are drawn when the browser is idle, after the app's own panels
+        ins += ('\n<script id="gd-perf-defer">\n(function (G) { if (!G) return;\n'
+                "  G.deferRender(window.GDWB, 'Loading the web rule library…');\n"
+                "  G.deferRender(window.GDWR, 'Loading the web-sourced rules…');\n"
+                "  G.deferRender(window.GDPD, 'Loading planet delivery…');\n"
+                '})(window.GDZ);\n</script>')
     return [
         ("insert extension payload + module after the KB loader",
          "  window.__kbReady = window.GD_loadKB();\n})();\n</script>",
@@ -364,9 +399,10 @@ def main():
     rk_js = MODULE_RK.read_text("utf-8") if RK_DATA.exists() else ""
     rk_data = json.load(open(RK_DATA, encoding="utf-8")) if RK_DATA.exists() else None
     rk_json = json.dumps(rk_data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/") if rk_data else ""
+    perf_js = "" if "--no-compress" in sys.argv else MODULE_PERF.read_text("utf-8")
     applied = []
     for desc, old, new in patches(module_js, payload, yt_js, ye_js, ye_json, pd_js, pd_json, wr_js, wr_json, wb_js, wb_data_js,
-                                  rk_js, rk_json, rk_data["vitality"] if rk_data else None):
+                                  rk_js, rk_json, rk_data["vitality"] if rk_data else None, perf_js):
         n = html.count(old)
         if n != 1:
             sys.exit(f"anchor for '{desc}' matched {n} times (expected 1) - nothing written")
@@ -388,7 +424,9 @@ def main():
                        "planet_delivery_module.js": sha1(pd_js.encode())[:12],
                        "web_rules_module.js": sha1(wr_js.encode())[:12],
                        "web_bulk_module.js": sha1(wb_js.encode())[:12],
-                       "rank_module.js": sha1(rk_js.encode())[:12] if rk_js else None},
+                       "rank_module.js": sha1(rk_js.encode())[:12] if rk_js else None,
+                       "perf_module.js": sha1(perf_js.encode())[:12] if perf_js else None},
+           "compressed_data_blocks": bool(perf_js),
            "ranking_reference": ({"charts": rk_data["n"], "failed": rk_data["failed"], "payload_bytes": len(rk_json.encode()),
                                   "check_first_3000": rk_data["check_first_3000"]} if rk_data else None),
            "web_bulk_payload_bytes": len(wb_data_js.encode()), "web_bulk_payload_sha1": sha1(WB_DATA.read_bytes())[:12],
@@ -402,7 +440,8 @@ def main():
                         "0005 planet delivery (GDPD): Shayanadi + all BPHS ch. 45 avasthas, per-planet verse effects, protection / rescue / delay / denial rules, dasha timing",
                         "0006 web-sourced rules (GDWR): 22 cited practitioner rules from websites / social media / shared documents, applied to the chart with rule reference, strength, cancellations and delivery timeframes, in a separate Predictions section",
                         "0007 web rule library (GDWB): 4,000+ rules from open-source Jyotish rule databases (saravali9, VedAstro, VedicJyotish, PyJHora, NakshatraVerse, astro-skill, ndastro) evaluated on the chart with reference, strength, cancellations and delivery timeframe; separate Predictions section after the web-sourced rules",
-                        "0008 chart rankings (GDRK): 100,000-chart reference sample; vitality percentile, purushartha and house rankings, a ranking line under every yoga card"],
+                        "0008 chart rankings (GDRK): 100,000-chart reference sample; vitality percentile, purushartha and house rankings, a ranking line under every yoga card"]
+                       + (["0009 size and speed (GDZ): data blocks stored gzip+base64 and decoded on first use; web rule library, web rules and planet delivery drawn when the browser is idle; faster KB search (cached folds, memoised entity matches)"] if perf_js else []),
            "patches": applied,
            "rollback": "python knowledge-base/pipeline/integrate_app.py --revert  (or use the untouched original upload)"}
     dump_json(MIG / "0001_kb_ext.json", rec)

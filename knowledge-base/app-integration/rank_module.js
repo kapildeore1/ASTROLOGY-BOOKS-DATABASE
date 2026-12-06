@@ -45,7 +45,7 @@ const J = () => root.Jy || {};
 let D = null;
 R.data = function () {
   if (D) return D;
-  try { const el = typeof document !== 'undefined' && document.getElementById('gd-rank-data'); D = el ? JSON.parse(el.textContent) : null; }
+  try { const el = typeof document !== 'undefined' && document.getElementById('gd-rank-data'); D = el ? (root.GDZ ? root.GDZ.json('gd-rank-data') : JSON.parse(el.textContent)) : null; }
   catch (e) { if (root.GDDiag) root.GDDiag.note('gdrk.data', e); D = null; }
   if (D) prep(D);
   return D;

@@ -26,6 +26,9 @@ const dom = new JSDOM(fs.readFileSync(file, 'utf8'), { runScripts: 'dangerously'
     w.scrollTo = () => {}; w.Element.prototype.scrollIntoView = function () {};
     w.TextDecoder = TextDecoder; w.TextEncoder = TextEncoder; w.indexedDB = undefined; w.confirm = () => true; } });
 const w = dom.window, d = w.document;
+// migration 0009 (GDZ) draws the web rule library, web rules and planet delivery when the browser is idle:
+// wait until those deferred jobs are done (and their placeholders replaced)
+const gdzIdle = async () => { for (let i = 0; i < 600; i++) { if (!w.GDZ || (!w.GDZ.pending() && !w.document.querySelector('[data-gdz-pending]'))) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
 await new Promise(r => setTimeout(r, 1500));
 await w.Jy.kb.ready;
 const checks = {}, info = {};
@@ -37,7 +40,7 @@ const G = w.GDWB, Jy = w.Jy;
 checks.module_loaded = !!G && !!G.data();
 const D = G.data();
 // ---------------------------------------------------------------- 1. UI
-w.showTab('predictions', true); await new Promise(r => setTimeout(r, 2500));
+w.showTab('predictions', true); await new Promise(r => setTimeout(r, 2500)); await gdzIdle();
 const sec = d.getElementById('s-webbulk'), mount = d.getElementById('gdWebBulk');
 checks.section_in_predictions_tab = !!sec && sec.dataset.tab === 'predictions';
 checks.section_after_web_rules = !!sec && sec.previousElementSibling && sec.previousElementSibling.id === 's-webrules';
@@ -61,8 +64,10 @@ if (q) {
   checks.kind_filter = [...mount.querySelectorAll('[data-gdwb-rule]')].every(c => c.dataset.gdwbKind === 'd');
   k.value = ''; k.dispatchEvent(new w.Event('change'));
 } else checks.search_filter = false;
-const sumHTML = G.summaryHTML(ch, ref);
+const sumHTML = (G.summaryHTMLNow || G.summaryHTML)(ch, ref);
 checks.summary_html = /gdwbSummary/.test(sumHTML);
+w.showTab('dashboard', true); await new Promise(r => setTimeout(r, 1500)); await gdzIdle();
+checks.deferred_summary_filled_in_page = !w.GDZ || (!!w.document.getElementById('gdwbSummary') && !w.document.querySelector('[data-gdz-pending]'));
 let rep = ''; try { rep = w.GDesk.reportText(); } catch (e) { info.reportErr = String(e).slice(0, 160); }
 checks.text_report_section = /Web rule library \(open-source rule databases\)/i.test(rep);
 info.report_excerpt = rep.slice(rep.indexOf('Web rule library'), rep.indexOf('Web rule library') + 700);

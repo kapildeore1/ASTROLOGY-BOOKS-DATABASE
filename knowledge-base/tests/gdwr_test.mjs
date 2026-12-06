@@ -23,6 +23,9 @@ const dom = new JSDOM(fs.readFileSync(file, 'utf8'), { runScripts: 'dangerously'
     w.scrollTo = () => {}; w.Element.prototype.scrollIntoView = function () {};
     w.TextDecoder = TextDecoder; w.TextEncoder = TextEncoder; w.indexedDB = undefined; w.confirm = () => true; } });
 const w = dom.window, d = w.document;
+// migration 0009 (GDZ) draws the web rule library, web rules and planet delivery when the browser is idle:
+// wait until those deferred jobs are done (and their placeholders replaced)
+const gdzIdle = async () => { for (let i = 0; i < 600; i++) { if (!w.GDZ || (!w.GDZ.pending() && !w.document.querySelector('[data-gdz-pending]'))) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
 await new Promise(r => setTimeout(r, 1500));
 await w.Jy.kb.ready;
 const checks = {}, info = {};
@@ -34,7 +37,7 @@ const G = w.GDWR, Jy = w.Jy;
 checks.module_loaded = !!G && !!G.data();
 const D = G.data();
 // ---------------------------------------------------------------- 1. UI
-w.showTab('predictions', true); await new Promise(r => setTimeout(r, 2000));
+w.showTab('predictions', true); await new Promise(r => setTimeout(r, 2000)); await gdzIdle();
 const sec = d.getElementById('s-webrules'), mount = d.getElementById('gdWebRules');
 checks.section_in_predictions_tab = !!sec && sec.dataset.tab === 'predictions';
 checks.section_after_yogas = !!sec && sec.previousElementSibling && sec.previousElementSibling.id === 's-yogas';
@@ -46,7 +49,7 @@ checks.card_has_four_parts = !!mount && [...mount.querySelectorAll('[data-gdwr-k
   const t = c.textContent; return /Rule reference/.test(t) && /Strength/.test(t) && /Cancellations/.test(t) && /Delivery timeframe/.test(t); });
 checks.source_links = !!mount && mount.querySelectorAll('a[href^="http"]').length > 50;
 info.card_heads = mount ? [...mount.querySelectorAll('[data-gdwr-rule] h3')].slice(0, 30).map(h => h.textContent.replace(/\s+/g, ' ').trim()) : [];
-const sumHTML = G.summaryHTML(ch, ref);
+const sumHTML = (G.summaryHTMLNow || G.summaryHTML)(ch, ref);
 checks.summary_html = /gdwrSummary/.test(sumHTML);
 let rep = ''; try { rep = w.GDesk.reportText(); } catch (e) { info.reportErr = String(e).slice(0, 160); }
 checks.text_report_section = /Web-sourced rules \(cited, applied to this chart\)/i.test(rep);

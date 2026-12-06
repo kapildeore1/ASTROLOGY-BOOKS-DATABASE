@@ -47,7 +47,7 @@ const BPHS = 'BPHS (1.HTM ed.)';
 let DATA = null;
 G.data = function () {
   if (DATA) return DATA;
-  try { const el = document.getElementById('gd-planet-delivery-data'); DATA = el ? JSON.parse(el.textContent) : null; }
+  try { const el = document.getElementById('gd-planet-delivery-data'); DATA = el ? (root.GDZ ? root.GDZ.json('gd-planet-delivery-data') : JSON.parse(el.textContent)) : null; }
   catch (e) { if (root.GDDiag) root.GDDiag.note('gdpd.data', e); DATA = null; }
   return DATA;
 };

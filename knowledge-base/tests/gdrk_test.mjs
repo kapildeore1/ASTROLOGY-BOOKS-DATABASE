@@ -23,6 +23,9 @@ const dom = new JSDOM(fs.readFileSync(file, 'utf8'), { runScripts: 'dangerously'
     w.scrollTo = () => {}; w.Element.prototype.scrollIntoView = function () {};
     w.TextDecoder = TextDecoder; w.TextEncoder = TextEncoder; w.indexedDB = undefined; w.confirm = () => true; } });
 const w = dom.window, d = w.document;
+// migration 0009 (GDZ) draws the web rule library, web rules and planet delivery when the browser is idle:
+// wait until those deferred jobs are done (and their placeholders replaced)
+const gdzIdle = async () => { for (let i = 0; i < 600; i++) { if (!w.GDZ || (!w.GDZ.pending() && !w.document.querySelector('[data-gdz-pending]'))) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
 await new Promise(r => setTimeout(r, 1500));
 await w.Jy.kb.ready;
 const checks = {}, info = {};
@@ -65,7 +68,7 @@ const P = R.purusharthas(ch);
 info.test_chart = { purusharthas: P.order.map(p => `${p.rank}. ${p.name} ${p.pct}% (${p.score.toFixed(2)})`), houses: R.houses(ch).map(x => `${x.h}:${x.pct}`).join(' ') };
 checks.purushartha_ranks = P.order.map(p => p.rank).join('') === '1234' && P.list.every(p => p.pct >= 0 && p.pct <= 100);
 // ------------------------------------------------------------- 3. UI
-w.showTab('predictions', true); await new Promise(r => setTimeout(r, 2500));
+w.showTab('predictions', true); await new Promise(r => setTimeout(r, 2500)); await gdzIdle();
 const sec = d.getElementById('s-rank');
 checks.section_before_yogas = !!sec && sec.dataset.tab === 'predictions' && sec.nextElementSibling && sec.nextElementSibling.id === 's-yogas';
 checks.section_rendered = !!d.querySelector('#gdRank [data-gdrk-puru="dharma"]') && d.querySelectorAll('#gdRank [data-gdrk-puru]').length === 4;
@@ -116,7 +119,7 @@ const Y = R.yogaRank(ch, Date.now());
 info.yoga_rank = { balance: Y.balance, balancePct: Y.balancePct, counts: Y.counts, rarest: Y.rarest.slice(0, 5).map(x => `${x.name} top ${(x.top * 100).toFixed(2)}%`) };
 checks.yoga_summary = !!d.getElementById('gdrkYogas') && Y.balancePct != null;
 // summary + report
-w.showTab('dashboard', true); await new Promise(r => setTimeout(r, 1500));
+w.showTab('dashboard', true); await new Promise(r => setTimeout(r, 1500)); await gdzIdle();
 checks.summary_block = !!d.getElementById('gdrkSummary');
 const lines = R.reportLines(ch, Date.now());
 info.report = lines;

@@ -42,7 +42,7 @@ const SANTH_ORB = { 1: [12, 12], 2: [17, 8], 3: [14, 12], 4: [11, 11], 5: [10, 8
 let DATA = null;
 G.data = function () {
   if (DATA) return DATA;
-  try { const el = typeof document !== 'undefined' && document.getElementById('gd-web-rules-data'); DATA = el ? JSON.parse(el.textContent) : null; }
+  try { const el = typeof document !== 'undefined' && document.getElementById('gd-web-rules-data'); DATA = el ? (root.GDZ ? root.GDZ.json('gd-web-rules-data') : JSON.parse(el.textContent)) : null; }
   catch (e) { if (root.GDDiag) root.GDDiag.note('gdwr.data', e); DATA = null; }
   return DATA;
 };
