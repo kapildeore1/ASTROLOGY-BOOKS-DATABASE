@@ -35,6 +35,8 @@ LIB_OUT = APP / "MyFuture.library.js"
 MODULE = KB / "app-integration" / "kb_ext_module.js"
 MODULE_YT = KB / "app-integration" / "yoga_timeline_module.js"
 MODULE_YE = KB / "app-integration" / "yoga_encyclopedia_module.js"
+MODULE_PD = KB / "app-integration" / "planet_delivery_module.js"
+PD_DATA = WORK / "build" / "planet_delivery.json"
 YOGA_RULES = WORK / "build" / "yoga_rules.json"
 ORIG_SHA1 = "f3a9fd4c77c376c60ec7419a832cc203c76e8ff3"
 MIG = DATA / "migrations"
@@ -75,7 +77,7 @@ def compact_ext(ext):
     return {k: v for k, v in ext.items() if k != "rules"} | {"rules": rules, "verificationNotes": notes}
 
 
-def patches(module_js, payload_b64, yt_js, ye_js="", ye_json=""):
+def patches(module_js, payload_b64, yt_js, ye_js="", ye_json="", pd_js="", pd_json=""):
     ins = ('\n<script id="gd-kb-ext-payload">window.GD_KB_EXT_GZ = "' + payload_b64 + '";</script>\n'
            '<script id="gd-kb-ext-module">\n' + module_js + '\n</script>\n'
            '<script id="gd-yoga-timeline-module">\n' + yt_js + '\n</script>')
@@ -83,6 +85,9 @@ def patches(module_js, payload_b64, yt_js, ye_js="", ye_json=""):
         ins += ('\n<script type="application/json" id="gd-yoga-enc-data">' + ye_json + '</script>\n'
                 '<script id="gd-yoga-enc-module">\n' + ye_js + '\n</script>\n'
                 '<style id="gd-yoga-lib-removed">#s-yogas-lib{display:none!important}</style>')
+    if pd_js:
+        ins += ('\n<script type="application/json" id="gd-planet-delivery-data">' + pd_json + '</script>\n'
+                '<script id="gd-planet-delivery-module">\n' + pd_js + '\n</script>')
     return [
         ("insert extension payload + module after the KB loader",
          "  window.__kbReady = window.GD_loadKB();\n})();\n</script>",
@@ -167,6 +172,27 @@ def patches(module_js, payload_b64, yt_js, ye_js="", ye_json=""):
         ("evidence follows the life area of the last question",
          "const res = window.Jy.ask.ask(ch, q, ref);",
          "const res = window.Jy.ask.ask(ch, q, ref); if (window.GDYT && res && res.areaKey) window.GDYT.setArea(res.areaKey);"),
+        # ---- 0005: planet delivery (GDPD): avasthas incl. Shayanadi, what each graha gives, protection/delay/denial ----
+        ("planet delivery section in the Strength tab, after Deeptadi",
+         '<div id="deepta"></div></section>',
+         '<div id="deepta"></div></section>\n  <section data-tab="strength" id="s-grahaphala"><div class="head"><h2>Planet delivery \u2014 what each graha gives</h2>'
+         '<p>All avastha schemes of BPHS ch. 45 (Baladi, Jagradadi, Deeptadi, Lajjitadi, Shayanadi with sub-state), the verse for each '
+         'planet\u2019s state, result grades, cited protection / rescue / delay / denial rules and dasha timing.</p></div><div id="gdPlanetDelivery"></div></section>'),
+        ("render planet delivery together with the Deeptadi avasthas",
+         "function renderDeepta() {\n  const el = $('deepta'); if (!el || !ch) return;",
+         "function renderDeepta() {\n  const el = $('deepta'); if (!el || !ch) return;\n"
+         "  if (window.GDPD) { try { window.GDPD.render(ch, Date.now()); } catch (e) { if (window.GDDiag) window.GDDiag.note('GDPD', e); } }"),
+        ("page map / report builder: planet delivery section",
+         "        { id: 's-deepta', label: 'Deeptadi Avasthas', subs: [] }\n",
+         "        { id: 's-deepta', label: 'Deeptadi Avasthas', subs: [] },\n"
+         "        { id: 's-grahaphala', label: 'Planet Delivery (Shayanadi & all avasthas, protection, delay, denial)', subs: [] }\n"),
+        ("summary page: planet delivery signals under the encyclopedia yogas",
+         "    ${window.GDYE ? window.GDYE.summaryHTML(ch, ref) : ''}",
+         "    ${window.GDYE ? window.GDYE.summaryHTML(ch, ref) : ''}\n    ${window.GDPD ? window.GDPD.summaryHTML(ch, typeof ref !== 'undefined' ? ref : Date.now()) : ''}"),
+        ("text report: planet delivery section",
+         "window.GDYE.reportLines(ch, typeof ref !== 'undefined' ? ref : Date.now()).forEach(x => L.push(x)); }",
+         "window.GDYE.reportLines(ch, typeof ref !== 'undefined' ? ref : Date.now()).forEach(x => L.push(x)); }\n"
+         "  if (window.GDPD) { hr('Planet delivery (BPHS ch. 45 avasthas)'); window.GDPD.reportLines(ch, typeof ref !== 'undefined' ? ref : Date.now()).forEach(x => L.push(x)); }"),
     ]
 
 
@@ -186,8 +212,10 @@ def main():
     ye_js = MODULE_YE.read_text("utf-8")
     yrules = json.load(open(YOGA_RULES, encoding="utf-8"))
     ye_json = json.dumps(yrules, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    pd_js = MODULE_PD.read_text("utf-8")
+    pd_json = json.dumps(json.load(open(PD_DATA, encoding="utf-8")), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     applied = []
-    for desc, old, new in patches(module_js, payload, yt_js, ye_js, ye_json):
+    for desc, old, new in patches(module_js, payload, yt_js, ye_js, ye_json, pd_js, pd_json):
         n = html.count(old)
         if n != 1:
             sys.exit(f"anchor for '{desc}' matched {n} times (expected 1) - nothing written")
@@ -205,11 +233,14 @@ def main():
            "ext_version": ext["version"], "ext_rules": ext["ruleCount"], "base_rules": ext["baseRuleCount"],
            "library_file_bytes": LIB_OUT.stat().st_size,
            "modules": {"kb_ext_module.js": sha1(module_js.encode())[:12], "yoga_timeline_module.js": sha1(yt_js.encode())[:12],
-                       "yoga_encyclopedia_module.js": sha1(ye_js.encode())[:12]},
+                       "yoga_encyclopedia_module.js": sha1(ye_js.encode())[:12],
+                       "planet_delivery_module.js": sha1(pd_js.encode())[:12]},
+           "planet_delivery_payload_bytes": len(pd_json.encode()),
            "yoga_encyclopedia_rules": len(yrules["rules"]), "yoga_encyclopedia_payload_bytes": len(ye_json.encode()),
            "includes": ["0001 knowledge-base extension (GDKBX)", "0002 yoga timeline, chart evidence, prediction journal (GDYT)",
                         "0003 encyclopedia yoga engine (GDYE); Yoga Library page removed from navigation",
-                        "0004 encyclopedia yogas on the summary, dashboard, text report and predictions chip bar; panel moved to the top of Yogas"],
+                        "0004 encyclopedia yogas on the summary, dashboard, text report and predictions chip bar; panel moved to the top of Yogas",
+                        "0005 planet delivery (GDPD): Shayanadi + all BPHS ch. 45 avasthas, per-planet verse effects, protection / rescue / delay / denial rules, dasha timing"],
            "patches": applied,
            "rollback": "python knowledge-base/pipeline/integrate_app.py --revert  (or use the untouched original upload)"}
     dump_json(MIG / "0001_kb_ext.json", rec)

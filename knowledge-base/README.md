@@ -25,6 +25,7 @@ search to it.
 | App integration | **Done and regression-tested.** See §5 and §7. |
 | Yoga timeline, chart evidence, prediction journal (`GDYT`) | **Done and tested.** See §5b. |
 | Encyclopedia yogas, automatic detection (`GDYE`); Yoga Library removed | **Done and tested: 458 exact formations** (324 headed entries + 134 members of numbered ranges, generated only from patterns the range heading prints). Every number 1–3412 has a status in the app (formed / checked, not formed / formation not exact / no formation printed / not in the PDF). Nothing is guessed. See §5c. |
+| Planet delivery: what each graha gives, its avasthas, protection / delay / denial (`GDPD`) | **Done and tested.** New section in the Strength tab, plus a summary block and a text-report section. All five BPHS ch. 45 avastha schemes, including Shayanadi with its sub-state, which the app did not have before. The section quotes the verse for each planet's state, marks it applies / does not apply, shows result grades and cited protection, rescue, delay and denial rules, and gives dasha timing. See §5d. |
 | Drive-only scans (3 × "लग्न फलभाग") | **Blocked.** See §8. |
 
 ## 2. Layout
@@ -342,6 +343,43 @@ The section markup and `GDesk.yogasLibUI` stay in the file, because a GDSelfTest
 check uses them. Nothing is deleted, and `integrate_app.py --revert` restores the
 pristine file.
 
+## 5d. Planet delivery (`GDPD`)
+
+The request was a section for all planets, covering:
+* what each planet gives (money, fame, health), good and bad;
+* when and how it gives it;
+* which avastha it is in and what that avastha gives;
+* whether it protects, gives last-minute support, delays or denies.
+
+Files:
+* `pipeline/planet_delivery.py` builds `kb_work/build/planet_delivery.json` from the KB rules `BPHS-ALT-45-*`.
+  * Every sentence is an exact slice of the rule text, with offsets.
+* `app-integration/planet_delivery_module.js` (`window.GDPD`) adds the section `s-grahaphala` in the Strength tab, after Deeptadi.
+* Migration 0005 (in `integrate_app.py`, 5 anchored patches) adds:
+  * the section;
+  * the render hook in `renderDeepta`;
+  * the page-map entry;
+  * the summary block;
+  * the text-report section.
+
+What each planet card shows, all of it read from the chart the app has already computed:
+
+| Part | Source |
+|---|---|
+| Baladi, Jagradadi, Deeptadi, Lajjitadi | The app's own `Jy.roles`, `Jy.deeptadi` and `planet.lajjitadi`. Unchanged. |
+| **Shayanadi (12 states) + Cheshta sub-state** | New. BPHS 45.30-37: (star × planet no. × navamsa no.) + Moon's star + birth ghati + Lagna no., mod 12. Ghati = the running ghati, per Santhanam's note ("20 gh 2 vigh is 21 gh", vol. 1 p. 454). When the completed ghati gives a different state, that state is shown as a variant. Rahu = 8 and Ketu = 9 come from Encyclopedia of Vedic Astrology – Dasha, ch. 4 p. 351; BPHS numbers only Sun 1 to Saturn 7. The sub-state uses the anka of the name's first syllable from the table printed in BPHS 45 (1.HTM ed.). Devanagari is exact. Latin t/d/ch/sh are ambiguous, so every candidate is shown. The user can type the syllable in the section. |
+| What it gives | The BPHS 45.40-146 sentences for that planet and state, quoted. Each one is marked **applies / does not apply / check** from the placement words printed in it: house (Lagn…Vyaya), "other Bhavas", sign, exaltation, paksha, conjunction with Rahu/Saturn/Jupiter, malefic or benefic aspect, strength. 169 sentences in total. |
+| Good / bad by life area | Keyword signals read phrase by phrase from the applicable sentences and from the Lajjitadi verse 45.24-29. Labelled as signals, not a score. |
+| How much | BPHS 45.4 (Baladi: ¼, ½, full, negligible, nil), 45.6 (Jagradadi: full, medium, nil) and 45.38-39 (Cheshta: medium, full, negligible). Santhanam's differing note for adverse states is shown next to it and not merged. |
+| Protection | BPHS 10.2, 10.3, 10.4; Phaladeepika 13.22; Saravali 11.11-12, 11.13-14, 12.1, 12.3-5 (two rules), 12.6-7, 12.10-11, 12.13; BPHS 45.147, 45.149, 45.150, and 45.154 (Raja yoga). Where a rule uses a vague word such as "strong" or "strongly placed", the card states how it was read. |
+| Last-minute rescue | Neecha bhanga, with the same four checks as the app's engine (NB1–NB4), cited to Phaladeepika 7.26. Phaladeepika 7.3 for a planet that is debilitated and retrograde. |
+| Delay / later delivery | KB verses whose placement clauses hold for the chart and whose sentence says "later on", "after marriage", "old age", "delay" or similar, found with the same clause engine as GDYT. Also the planet's own BPHS 45 sentence when it says so, for example Saturn in Shayana: "diseases in boyhood and later on he will become wealthy". |
+| Denial / danger | Baladi Mrita and Jagradadi Sushupti (graded nil by BPHS 45.4/45.6). Kshudhita or Kshobhita ("Bhavas … destroyed", 45.11-18). The house-specific lines 45.19-23. 45.148, 45.151-153. Danger statements are quoted as text, not predictions. |
+| When | The planet's Vimshottari mahadasha and its next antardashas, from `ch.vim` and `Jy.subPeriods`. |
+
+No four-state avastha scheme for Ketu was found in the indexed books. BPHS gives
+Ketu the 12 Shayanadi states with 3 sub-states, which is what the section shows.
+
 ## 6. Running the pipeline
 
 ```
@@ -378,8 +416,8 @@ Last run: all checks true. Rules went from 2,419 to 9,085 (cited 1,424 → ~8,08
 
 `tests/selftest_compare.mjs` runs the app's own `GDSelfTest` suite (50
 tests in this build; it takes ~26 min in jsdom) on a file.
-* Original: 47/50. Knowledge-base build, the GDYT build and the GDYE build
-  (Yoga Library removed): 47/50 each, with identical per-test outcomes.
+* Original: 47/50. Knowledge-base build, the GDYT build, the GDYE build
+  (Yoga Library removed) and the GDPD build: 47/50 each, with identical per-test outcomes.
 * The 3 failures are the same in both. They need what jsdom lacks: computed
   CSS colours, `fetch`, and page layout.
 
@@ -395,6 +433,15 @@ tests in this build; it takes ~26 min in jsdom) on a file.
   40 charts, with 0 disagreements;
 * same-planet lords, the 1–3412 index coverage and the lookup.
 On the sample chart it found 17 yogas, one of them (Sun in 11th, range 2611–2650) active in the running Sun antardasha.
+
+`tests/gdpd_test.mjs` (18 checks, all true in the last run) covers:
+* the section, its 9 cards, the rail entry, the summary and the text report;
+* Santhanam's worked example (Sun → Netrapani, total 51; "Sa" → Vicheshta);
+* an independent re-computation of the Shayanadi state and the Cheshta for 9 planets on 40 charts: 360 comparisons, 0 differences, all 12 states reached;
+* every quoted sentence being a verbatim slice of the KB rule;
+* every tag's source existing in the KB;
+* house and sign applicability being consistent on all 40 charts;
+* the anka table.
 
 `tests/gdyt_test.mjs` checks the GDYT module on the app's sample chart:
 * the timeline renders, and its windows equal the app's `y.timing.best`;
